@@ -72,20 +72,42 @@
   let touchBoostBtn = false;
   const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
+  function tryEnterFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) {
+          el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("landscape").catch(() => {});
+      }
+    } catch (_) {}
+  }
+
   function checkOrientation() {
     const hint = $("rotateHint");
     if (!hint) return;
-    const isPortraitPhone = isTouch && gameRunning && window.innerHeight > window.innerWidth;
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const isPortraitPhone = isTouch && gameRunning && vh > vw;
     hint.classList.toggle("hidden", !isPortraitPhone);
   }
 
   function resizeCanvas() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const vw = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+    const vh = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+    canvas.width = vw;
+    canvas.height = vh;
     checkOrientation();
   }
   window.addEventListener("resize", resizeCanvas);
-  window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 150));
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", resizeCanvas);
+  window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 180));
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
   resizeCanvas();
 
   function rand(a, b) {
@@ -324,7 +346,10 @@
     $("lobbyOverlay").classList.add("hidden");
     $("gameOverOverlay").classList.add("hidden");
     $("hud").classList.remove("hidden");
-    if (isTouch) $("touchControls").classList.remove("hidden");
+    if (isTouch) {
+      $("touchControls").classList.remove("hidden");
+      tryEnterFullscreen();
+    }
     gameRunning = true;
     armoryOpen = false;
     AUDIO.stopWinner();
@@ -2344,10 +2369,10 @@
       $("btnMute").textContent = AUDIO.isMuted() ? "🔇" : "🔊";
     };
     $("btnFullscreen").onclick = () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        tryEnterFullscreen();
       } else {
-        document.exitFullscreen?.().catch(() => {});
+        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
       }
     };
     $("btnCopyInvite").onclick = () => {
@@ -2461,10 +2486,16 @@
     if ($("btnStartIntro")) {
       $("btnStartIntro").onclick = () => {
         AUDIO.unlock();
+        if (isTouch) tryEnterFullscreen();
         startNativeIntro();
       };
     }
-    if ($("btnSkipGate")) $("btnSkipGate").onclick = finishIntro;
+    if ($("btnSkipGate")) {
+      $("btnSkipGate").onclick = () => {
+        if (isTouch) tryEnterFullscreen();
+        finishIntro();
+      };
+    }
     if ($("btnSkipIntro")) $("btnSkipIntro").onclick = finishIntro;
     if (btnIntroFallback) btnIntroFallback.onclick = finishIntro;
     if ($("btnWatchIntro")) $("btnWatchIntro").onclick = openIntro;
