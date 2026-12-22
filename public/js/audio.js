@@ -8,6 +8,7 @@ window.GM_AUDIO = (function () {
   let jetSrc = null;
   let streakAudio = null;
   let deathAudio = null;
+  let winnerAudio = null;
 
   function getStreakAudio() {
     if (!streakAudio) {
@@ -27,6 +28,16 @@ window.GM_AUDIO = (function () {
       deathAudio.volume = 1.0;
     }
     return deathAudio;
+  }
+
+  function getWinnerAudio() {
+    if (!winnerAudio) {
+      const src = location.protocol === "file:" ? "public/winner.mp3" : "/winner.mp3";
+      winnerAudio = new Audio(src);
+      winnerAudio.preload = "auto";
+      winnerAudio.volume = 1.0;
+    }
+    return winnerAudio;
   }
 
   function ensure() {
@@ -50,6 +61,7 @@ window.GM_AUDIO = (function () {
     try {
       getStreakAudio().load();
       getDeathAudio().load();
+      getWinnerAudio().load();
     } catch (_) {}
   }
 
@@ -210,6 +222,25 @@ window.GM_AUDIO = (function () {
     } catch (_) {}
   }
 
+  function playWinner() {
+    if (muted) return;
+    try {
+      const wa = getWinnerAudio();
+      wa.currentTime = 0;
+      wa.volume = 1.0;
+      const p = wa.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
+  function stopWinner() {
+    if (!winnerAudio) return;
+    try {
+      winnerAudio.pause();
+      winnerAudio.currentTime = 0;
+    } catch (_) {}
+  }
+
   function playCattle(kind = "cow", volScale = 0.8) {
     const c = ensure();
     if (!c) return;
@@ -295,6 +326,8 @@ window.GM_AUDIO = (function () {
     playKill,
     playStreak3,
     playDeath,
+    playWinner,
+    stopWinner,
     playCattle,
     updateJetpack,
   };

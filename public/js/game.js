@@ -44,6 +44,8 @@
   let grenades = [];
   let gasClouds = [];
   let particles = [];
+  let casings = [];
+  let muzzleFlashes = [];
   let floatingTexts = [];
   let killFeed = [];
   let weaponDrops = [];
@@ -180,6 +182,8 @@
     grenades = [];
     gasClouds = [];
     particles = [];
+    casings = [];
+    muzzleFlashes = [];
     floatingTexts = [];
     killFeed = [];
     matchTimer = currentRoom ? currentRoom.timeLimit : 240;
@@ -320,6 +324,11 @@
     if (isTouch) $("touchControls").classList.remove("hidden");
     gameRunning = true;
     armoryOpen = false;
+    AUDIO.stopWinner();
+    const wv = $("winnerVideo");
+    if (wv) {
+      try { wv.pause(); wv.currentTime = 0; } catch (_) {}
+    }
     $("armoryDrawer").classList.add("hidden");
     checkOrientation();
     lastFrame = performance.now();
@@ -330,6 +339,11 @@
     gameRunning = false;
     checkOrientation();
     AUDIO.updateJetpack(false);
+    AUDIO.stopWinner();
+    const wv = $("winnerVideo");
+    if (wv) {
+      try { wv.pause(); wv.currentTime = 0; } catch (_) {}
+    }
     $("hud").classList.add("hidden");
     $("touchControls").classList.add("hidden");
     $("gameOverOverlay").classList.add("hidden");
@@ -640,7 +654,31 @@
       });
     }
 
-    // Muzzle flash & smoke puff
+    // Muzzle flash & brass shell casing ejection!
+    if (w.type === "bullet") {
+      muzzleFlashes.push({
+        x,
+        y,
+        angle,
+        scale: w.cat === "Shotgun" || w.id === "sniper" ? 1.55 : w.id === "minigun" || w.id === "ak47" ? 1.2 : 0.9,
+        life: 0.055,
+      });
+      const backX = x - Math.cos(angle) * Math.min(24, w.length * 0.65);
+      const backY = y - Math.sin(angle) * Math.min(24, w.length * 0.65);
+      const side = Math.cos(angle) >= 0 ? -1 : 1;
+      casings.push({
+        x: backX,
+        y: backY,
+        vx: Math.cos(angle + Math.PI) * rand(45, 95) + rand(-25, 25),
+        vy: rand(-150, -80),
+        rot: Math.random() * Math.PI * 2,
+        vrot: side * rand(10, 22),
+        color: w.cat === "Shotgun" ? "#dc2626" : "#facc15",
+        len: w.cat === "Shotgun" ? 6.5 : 4.5,
+        life: 1.6,
+      });
+      if (casings.length > 65) casings.shift();
+    }
     burstParticles(
       x,
       y,
@@ -947,13 +985,21 @@
   function endMatch(winnerName) {
     matchEnded = true;
     AUDIO.updateJetpack(false);
+    AUDIO.playWinner();
     const list = Array.from(players.values()).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-    $("winnerTitle").textContent = `🏆 ${winnerName} WINS!`;
+    $("winnerTitle").textContent = `🏆 WINNER: ${winnerName.toUpperCase()}! 🏆`;
+    const wv = $("winnerVideo");
+    if (wv) {
+      if (location.protocol === "file:") wv.src = "public/intro.mp4";
+      wv.muted = true;
+      wv.currentTime = 0;
+      wv.play().catch(() => {});
+    }
     $("finalBoard").innerHTML = list
       .map(
         (p, i) => `
       <div class="score-row ${p.id === myNetId ? "me" : ""}">
-        <span>#${i + 1} ${p.name} <small>(${getCharDef(p.charId).name})</small></span>
+        <span>#${i + 1} ${p.name} ${i === 0 ? "👑 WINNER" : ""} <small>(${getCharDef(p.charId).name})</small></span>
         <span>${p.kills} K / ${p.deaths} D</span>
       </div>`
       )
@@ -1486,6 +1532,32 @@
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
+    // Muzzle flashes
+    for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+      muzzleFlashes[i].life -= dt;
+      if (muzzleFlashes[i].life <= 0) muzzleFlashes.splice(i, 1);
+    }
+
+    // Spinning brass shell casings with gravity & bounce
+    for (let i = casings.length - 1; i >= 0; i--) {
+      const sc = casings[i];
+      sc.vy += 680 * dt;
+      sc.x += sc.vx * dt;
+      sc.y += sc.vy * dt;
+      sc.rot += sc.vrot * dt;
+      for (const pl of map.platforms) {
+        if (sc.x > pl.x && sc.x < pl.x + pl.w && sc.y > pl.y && sc.y < pl.y + 18 && sc.vy > 0) {
+          sc.y = pl.y;
+          sc.vy = -sc.vy * 0.35;
+          sc.vx *= 0.6;
+          sc.vrot *= 0.5;
+          break;
+        }
+      }
+      sc.life -= dt;
+      if (sc.life <= 0) casings.splice(i, 1);
+    }
+
     // Floating texts
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
@@ -1776,6 +1848,41 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Brass shell casings & shotgun hulls
+    for (const sc of casings) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, sc.life * 1.6);
+      ctx.translate(sc.x, sc.y);
+      ctx.rotate(sc.rot);
+      ctx.fillStyle = sc.color;
+      ctx.fillRect(-sc.len / 2, -1.3, sc.len, 2.6);
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(-sc.len / 2, -1.3, 1.8, 2.6);
+      ctx.restore();
+    }
+
+    // Directional tactical muzzle flashes
+    for (const mf of muzzleFlashes) {
+      ctx.save();
+      ctx.translate(mf.x, mf.y);
+      ctx.rotate(mf.angle);
+      ctx.scale(mf.scale, mf.scale);
+      ctx.fillStyle = "rgba(255,250,205,0.96)";
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.lineTo(14, -7);
+      ctx.lineTo(9, -1);
+      ctx.lineTo(22, 0);
+      ctx.lineTo(9, 1);
+      ctx.lineTo(14, 7);
+      ctx.lineTo(0, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Floating damage/pickup texts
     for (const ft of floatingTexts) {

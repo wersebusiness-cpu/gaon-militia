@@ -4,97 +4,682 @@ window.GM_SPRITES = (function () {
   function drawGun(ctx, weapon, recoil = 0, isDualOff = false) {
     if (!weapon) return;
     ctx.save();
-    ctx.translate(-recoil * 1.4, isDualOff ? 3 : 0);
-    const L = weapon.length;
-    const H = weapon.height;
+    ctx.translate(-recoil * 1.45, isDualOff ? 3 : 0);
 
-    // Grip / Stock
-    ctx.fillStyle = weapon.accent || "#1e293b";
-    ctx.fillRect(-4, 0, 6, 8);
-    if (L >= 30 && weapon.id !== "minigun") {
-      ctx.fillRect(-10, -1, 10, H * 0.72);
-    }
+    // Helper: brushed metallic gradient
+    const metalGrad = (y0, y1, top = "#94a3b8", mid = "#475569", bot = "#1e293b") => {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, top);
+      g.addColorStop(0.45, mid);
+      g.addColorStop(1, bot);
+      return g;
+    };
+    const woodGrad = (y0, y1) => {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, "#b46a34");
+      g.addColorStop(0.5, "#7c3f18");
+      g.addColorStop(1, "#451f0a");
+      return g;
+    };
 
-    // Body / Barrel
-    ctx.fillStyle = weapon.color || "#475569";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 1.4;
-    ctx.fillRect(-2, -H * 0.55, L, H * 0.75);
-    ctx.strokeRect(-2, -H * 0.55, L, H * 0.75);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#0b0f14";
+    ctx.lineWidth = 1.15;
 
-    // Weapon-specific iconic details
-    if (weapon.id === "sniper") {
-      // Scope
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(6, -H * 0.55 - 6, 18, 5);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(23, -H * 0.55 - 5, 2, 3);
-      // Long thin barrel
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(L - 4, -3, 10, 4);
-    } else if (weapon.id === "rpg") {
-      // Warhead peeking out
-      ctx.fillStyle = "#dc2626";
-      ctx.beginPath();
-      ctx.moveTo(L - 2, -6);
-      ctx.lineTo(L + 10, -1);
-      ctx.lineTo(L - 2, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(8, -H * 0.55, 6, H * 0.75);
-    } else if (weapon.id === "ak47") {
-      // Curved mag
-      ctx.fillStyle = "#27272a";
-      ctx.beginPath();
-      ctx.moveTo(10, 2);
-      ctx.lineTo(15, 2);
-      ctx.lineTo(18, 12);
-      ctx.lineTo(12, 12);
-      ctx.closePath();
-      ctx.fill();
-    } else if (weapon.id === "m4" || weapon.id === "aug" || weapon.id === "mp5") {
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(10, 1, 5, 8);
-      if (weapon.id === "aug") {
-        ctx.fillRect(8, -H * 0.55 - 5, 14, 4);
+    switch (weapon.id) {
+      case "pistol": {
+        // Angled polymer grip
+        ctx.fillStyle = "#1e242c";
+        ctx.beginPath();
+        ctx.moveTo(-2, 0);
+        ctx.lineTo(4, 0);
+        ctx.lineTo(1, 10);
+        ctx.lineTo(-5, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Trigger guard
+        ctx.beginPath();
+        ctx.moveTo(4, 1);
+        ctx.lineTo(9, 1);
+        ctx.lineTo(8, 5);
+        ctx.lineTo(3, 5);
+        ctx.stroke();
+        // Lower frame
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(-2, -1.5, 19, 3.2);
+        // Brushed slide
+        ctx.fillStyle = metalGrad(-5.5, -0.5, "#e2e8f0", "#64748b", "#334155");
+        ctx.beginPath();
+        ctx.roundRect(-2.5, -5.5, 22, 4.8, 1);
+        ctx.fill();
+        ctx.stroke();
+        // Slide serrations + ejection port
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 0.8;
+        for (let x = -0.5; x <= 3.5; x += 1.6) {
+          ctx.beginPath();
+          ctx.moveTo(x, -4.8);
+          ctx.lineTo(x, -1.4);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(7, -5.1, 5, 2);
+        // Iron sights
+        ctx.fillRect(-1.5, -7, 2, 1.8);
+        ctx.fillRect(17, -7, 1.8, 1.8);
+        // Barrel tip
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(19.5, -4.4, 2.2, 2.6);
+        break;
       }
-    } else if (weapon.id === "minigun") {
-      // Triple rotary barrels + yellow handle
-      ctx.fillStyle = "#f59e0b";
-      ctx.fillRect(2, -H * 0.9, 10, 5);
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(12, -5, L - 10, 2.5);
-      ctx.fillRect(12, -1.5, L - 10, 2.5);
-      ctx.fillRect(12, 2, L - 10, 2.5);
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(24, -6, 4, 12);
-    } else if (weapon.id === "flamethrower") {
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect(6, 2, 14, 7);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(L - 3, -3, 7, 5);
-    } else if (weapon.id === "plasma") {
-      // Glowing cyan coils
-      ctx.fillStyle = "#67e8f9";
-      ctx.shadowColor = "#06b6d4";
-      ctx.shadowBlur = 8;
-      ctx.fillRect(6, -3, L - 12, 4);
-      ctx.shadowBlur = 0;
-    } else if (weapon.id === "gasgun") {
-      ctx.fillStyle = "#84cc16";
-      ctx.fillRect(8, -2, 14, 8);
-      ctx.fillStyle = "#14532d";
-      ctx.fillRect(L - 4, -5, 6, 10);
-    } else if (weapon.id === "autoshotgun") {
-      // Drum mag
-      ctx.fillStyle = "#dc2626";
-      ctx.beginPath();
-      ctx.arc(13, 6, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (weapon.id === "shotgun" || weapon.id === "sawedoff") {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(14, 1, 10, 4);
+
+      case "magnum": {
+        // Classic chrome revolver / heavy hand cannon
+        ctx.fillStyle = woodGrad(0, 11);
+        ctx.beginPath();
+        ctx.moveTo(-2, 0);
+        ctx.lineTo(3.5, 0);
+        ctx.quadraticCurveTo(1.5, 8, -3, 11);
+        ctx.lineTo(-7, 9);
+        ctx.quadraticCurveTo(-4, 4, -2, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Trigger guard
+        ctx.beginPath();
+        ctx.arc(6.5, 3, 2.8, 0, Math.PI);
+        ctx.stroke();
+        // Hammer
+        ctx.fillStyle = "#475569";
+        ctx.beginPath();
+        ctx.moveTo(-2, -3);
+        ctx.lineTo(-5.5, -6.5);
+        ctx.lineTo(-3, -6.5);
+        ctx.lineTo(0, -3);
+        ctx.closePath();
+        ctx.fill();
+        // Frame & cylinder
+        ctx.fillStyle = metalGrad(-6, 1, "#f8fafc", "#cbd5e1", "#64748b");
+        ctx.fillRect(-1, -5.5, 11, 7.2);
+        ctx.strokeRect(-1, -5.5, 11, 7.2);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(2, -4.8, 6.5, 5.5);
+        ctx.strokeRect(2, -4.8, 6.5, 5.5);
+        // Fluted heavy barrel
+        ctx.fillStyle = metalGrad(-6.2, -0.2, "#ffffff", "#94a3b8", "#334155");
+        ctx.fillRect(9.5, -5.8, 17, 5.2);
+        ctx.strokeRect(9.5, -5.8, 17, 5.2);
+        // Vent holes
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(13, -5.2, 2.5, 1.3);
+        ctx.fillRect(17.5, -5.2, 2.5, 1.3);
+        ctx.fillRect(22, -5.2, 2.5, 1.3);
+        // Front blade sight
+        ctx.beginPath();
+        ctx.moveTo(24.5, -5.8);
+        ctx.lineTo(26.5, -8);
+        ctx.lineTo(26.5, -5.8);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+
+      case "uzi": {
+        // Wire stock folded back
+        ctx.strokeStyle = "#1f2937";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-2, -3);
+        ctx.lineTo(-10, -2);
+        ctx.lineTo(-10, 1);
+        ctx.lineTo(-2, 0.5);
+        ctx.stroke();
+        // Long vertical magazine through grip
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(3.5, 1, 4.5, 13);
+        ctx.strokeRect(3.5, 1, 4.5, 13);
+        // Grip casing
+        ctx.fillStyle = "#27272a";
+        ctx.fillRect(2.5, 0, 6.5, 7);
+        ctx.strokeRect(2.5, 0, 6.5, 7);
+        // Boxy SMG receiver
+        ctx.fillStyle = metalGrad(-6, 1.5, "#64748b", "#334155", "#0f172a");
+        ctx.fillRect(-3, -5.5, 21, 7);
+        ctx.strokeRect(-3, -5.5, 21, 7);
+        // Ribbed forend
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(9, -1.5, 8.5, 3);
+        // Top cocking knob
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(5, -7.8, 4.5, 2.4);
+        // Barrel
+        ctx.fillStyle = metalGrad(-3.5, -0.5, "#94a3b8", "#334155", "#0f172a");
+        ctx.fillRect(18, -3.5, 6.5, 3);
+        ctx.strokeRect(18, -3.5, 6.5, 3);
+        break;
+      }
+
+      case "mp5": {
+        // Collapsible tactical stock
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(-13, -3.5, 11, 2.8);
+        ctx.fillRect(-14, -4.5, 2.5, 7.5);
+        // Angled grip
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(4.5, 0);
+        ctx.lineTo(2, 9);
+        ctx.lineTo(-2.5, 8.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Curved MP5 magazine
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.moveTo(8, 1);
+        ctx.lineTo(12, 1);
+        ctx.quadraticCurveTo(14, 7, 15.5, 11.5);
+        ctx.lineTo(11, 12);
+        ctx.quadraticCurveTo(9.5, 7, 8, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Upper receiver
+        ctx.fillStyle = metalGrad(-5.5, 1.8, "#64748b", "#374151", "#111827");
+        ctx.fillRect(-3, -5.5, 24, 6.8);
+        ctx.strokeRect(-3, -5.5, 24, 6.8);
+        // Ribbed forend
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(12.5, -3.8, 8.5, 5.2);
+        // Integrated suppressor barrel!
+        ctx.fillStyle = metalGrad(-4, 0, "#475569", "#1e293b", "#090d16");
+        ctx.fillRect(21, -4, 11, 4.4);
+        ctx.strokeRect(21, -4, 11, 4.4);
+        // Ring iron sight
+        ctx.fillStyle = "#111";
+        ctx.fillRect(1.5, -7.2, 3, 2);
+        ctx.fillRect(19, -7.5, 2, 2.5);
+        break;
+      }
+
+      case "shotgun": {
+        // Classic wooden buttstock
+        ctx.fillStyle = woodGrad(-3, 7);
+        ctx.beginPath();
+        ctx.moveTo(-1, -3);
+        ctx.lineTo(-14, 1);
+        ctx.lineTo(-14, 7.5);
+        ctx.lineTo(-2, 3.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Receiver
+        ctx.fillStyle = metalGrad(-5.5, 2, "#94a3b8", "#475569", "#1e293b");
+        ctx.fillRect(-1.5, -5, 14, 6.8);
+        ctx.strokeRect(-1.5, -5, 14, 6.8);
+        // Brass ejection port
+        ctx.fillStyle = "#eab308";
+        ctx.fillRect(3.5, -3.6, 5, 2.2);
+        // Heavy steel barrel + ventilated heat shield
+        ctx.fillStyle = metalGrad(-5.5, -1.5, "#cbd5e1", "#475569", "#1e293b");
+        ctx.fillRect(12.5, -5, 24, 3.6);
+        ctx.strokeRect(12.5, -5, 24, 3.6);
+        // Under-barrel tube mag
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(12.5, -1.2, 20, 2.7);
+        ctx.strokeRect(12.5, -1.2, 20, 2.7);
+        // Ribbed wooden pump forend
+        ctx.fillStyle = woodGrad(-1.5, 4);
+        ctx.beginPath();
+        ctx.roundRect(14, -1.2, 12, 5, 1.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "#3a1907";
+        ctx.lineWidth = 0.8;
+        for (let x = 16; x <= 24; x += 2.2) {
+          ctx.beginPath();
+          ctx.moveTo(x, -0.8);
+          ctx.lineTo(x, 3.4);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case "autoshotgun": {
+        // AA-12 / Riot drum shotgun
+        ctx.fillStyle = "#1f2937";
+        ctx.beginPath();
+        ctx.roundRect(-12, -4.5, 12, 8, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Pistol grip
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(-1, 1.5, 4.5, 8);
+        ctx.strokeRect(-1, 1.5, 4.5, 8);
+        // Red & steel drum magazine
+        ctx.fillStyle = "#b91c1c";
+        ctx.beginPath();
+        ctx.arc(10.5, 6.5, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(10.5, 6.5, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        // Chunky tactical body
+        ctx.fillStyle = metalGrad(-6.2, 2.2, "#64748b", "#334155", "#0f172a");
+        ctx.fillRect(-2, -5.8, 26, 7.6);
+        ctx.strokeRect(-2, -5.8, 26, 7.6);
+        // Carry handle rail
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(1, -8.5, 15, 2.4);
+        ctx.fillRect(2, -6.5, 2, 1.5);
+        ctx.fillRect(13, -6.5, 2, 1.5);
+        // Heavy barrel shroud
+        ctx.fillStyle = metalGrad(-4.8, 0.2, "#94a3b8", "#334155", "#0f172a");
+        ctx.fillRect(24, -4.8, 11, 5);
+        ctx.strokeRect(24, -4.8, 11, 5);
+        break;
+      }
+
+      case "sawedoff": {
+        // Curved walnut coach-gun handle
+        ctx.fillStyle = woodGrad(-2, 10);
+        ctx.beginPath();
+        ctx.moveTo(0, -2);
+        ctx.quadraticCurveTo(-8, 1, -11, 8.5);
+        ctx.lineTo(-6, 10);
+        ctx.quadraticCurveTo(-2.5, 4, 2, 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Brass break-action hinge block
+        ctx.fillStyle = metalGrad(-4.8, 2.5, "#fde68a", "#d97706", "#78350f");
+        ctx.fillRect(0, -4.5, 7.5, 6.8);
+        ctx.strokeRect(0, -4.5, 7.5, 6.8);
+        // Gleaming twin chrome barrels
+        ctx.fillStyle = metalGrad(-5.4, -1.6, "#f8fafc", "#94a3b8", "#334155");
+        ctx.fillRect(7.5, -5.2, 17, 3.3);
+        ctx.strokeRect(7.5, -5.2, 17, 3.3);
+        ctx.fillStyle = metalGrad(-2.2, 1.6, "#e2e8f0", "#64748b", "#1e293b");
+        ctx.fillRect(7.5, -2.1, 17, 3.2);
+        ctx.strokeRect(7.5, -2.1, 17, 3.2);
+        // Wood forend under barrel
+        ctx.fillStyle = woodGrad(0.5, 4.2);
+        ctx.fillRect(8, 0.8, 10, 3.2);
+        ctx.strokeRect(8, 0.8, 10, 3.2);
+        break;
+      }
+
+      case "ak47": {
+        // Classic wooden buttstock
+        ctx.fillStyle = woodGrad(-3.5, 7);
+        ctx.beginPath();
+        ctx.moveTo(-2, -3.5);
+        ctx.lineTo(-16, -0.5);
+        ctx.lineTo(-16, 7.2);
+        ctx.lineTo(-2, 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Angled wood pistol grip
+        ctx.beginPath();
+        ctx.moveTo(-0.5, 1.5);
+        ctx.lineTo(3.5, 1.5);
+        ctx.lineTo(0.8, 10.5);
+        ctx.lineTo(-3.2, 9.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Iconic curved steel banana mag
+        ctx.fillStyle = metalGrad(1, 14, "#64748b", "#27272a", "#09090b");
+        ctx.beginPath();
+        ctx.moveTo(9, 2);
+        ctx.lineTo(14.5, 2);
+        ctx.quadraticCurveTo(17.5, 9, 19.5, 14.5);
+        ctx.lineTo(14, 15.2);
+        ctx.quadraticCurveTo(11.5, 9, 9, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Stamped steel receiver
+        ctx.fillStyle = metalGrad(-5.5, 2, "#64748b", "#374151", "#111827");
+        ctx.fillRect(-3, -5.2, 19, 7);
+        ctx.strokeRect(-3, -5.2, 19, 7);
+        // Dust cover rib
+        ctx.fillStyle = "#4b5563";
+        ctx.fillRect(0, -6.2, 13, 1.3);
+        // Wooden handguard + upper gas tube
+        ctx.fillStyle = woodGrad(-4.8, 1.8);
+        ctx.fillRect(15.5, -2.5, 12, 4.2);
+        ctx.strokeRect(15.5, -2.5, 12, 4.2);
+        ctx.fillRect(16, -5.5, 9.5, 2.5);
+        ctx.strokeRect(16, -5.5, 9.5, 2.5);
+        // Long barrel + slanted muzzle brake + front triangle sight
+        ctx.fillStyle = metalGrad(-4, -0.5, "#94a3b8", "#334155", "#0f172a");
+        ctx.fillRect(27.5, -3.6, 11.5, 2.8);
+        ctx.strokeRect(27.5, -3.6, 11.5, 2.8);
+        ctx.fillStyle = "#111827";
+        ctx.beginPath();
+        ctx.moveTo(33.5, -3.6);
+        ctx.lineTo(35.2, -8);
+        ctx.lineTo(36.8, -3.6);
+        ctx.closePath();
+        ctx.fill();
+        // Slanted compensator
+        ctx.beginPath();
+        ctx.moveTo(39, -4);
+        ctx.lineTo(42, -4);
+        ctx.lineTo(40.5, -0.4);
+        ctx.lineTo(39, -0.4);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+
+      case "m4": {
+        // Collapsible SOPMOD stock
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(-14, -4.5, 11.5, 3);
+        ctx.beginPath();
+        ctx.moveTo(-14, -5);
+        ctx.lineTo(-16.5, -5);
+        ctx.lineTo(-16.5, 5.5);
+        ctx.lineTo(-11, 2.5);
+        ctx.lineTo(-11, -1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tactical grip + PMAG
+        ctx.fillRect(-1, 1.5, 4, 8.5);
+        ctx.fillStyle = "#27272a";
+        ctx.beginPath();
+        ctx.moveTo(9, 2);
+        ctx.lineTo(13.5, 2);
+        ctx.lineTo(15.5, 12);
+        ctx.lineTo(10.5, 12.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Picatinny receiver
+        ctx.fillStyle = metalGrad(-5.5, 2, "#64748b", "#334155", "#0f172a");
+        ctx.fillRect(-3, -5.2, 18.5, 7);
+        ctx.strokeRect(-3, -5.2, 18.5, 7);
+        // Holographic Red-Dot optic on top rail!
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(3, -9.2, 8.5, 4);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(10.2, -8.6, 1.2, 2.8);
+        // Slotted quad-rail handguard
+        ctx.fillStyle = metalGrad(-4.8, 1.2, "#475569", "#1e293b", "#0f172a");
+        ctx.fillRect(15.5, -4.8, 13.5, 5.6);
+        ctx.strokeRect(15.5, -4.8, 13.5, 5.6);
+        ctx.fillStyle = "#090d16";
+        for (let x = 17; x <= 26; x += 3) ctx.fillRect(x, -2.5, 1.8, 2);
+        // Vertical foregrip
+        ctx.fillRect(20, 0.8, 3.2, 6.5);
+        // Barrel + birdcage flash hider
+        ctx.fillStyle = metalGrad(-3.8, -0.5, "#cbd5e1", "#475569", "#1e293b");
+        ctx.fillRect(29, -3.5, 8.5, 2.8);
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(36.8, -4.2, 3.6, 4.2);
+        break;
+      }
+
+      case "aug": {
+        // Bullpup olive polymer chassis
+        ctx.fillStyle = "#4d5e3a";
+        ctx.beginPath();
+        ctx.moveTo(-15, -4.5);
+        ctx.lineTo(18, -4.5);
+        ctx.lineTo(18, 2.5);
+        ctx.lineTo(4, 2.5);
+        ctx.lineTo(-15, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Rear bullpup translucent magazine (behind trigger!)
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(-10, 2, 4.8, 10.5);
+        ctx.strokeRect(-10, 2, 4.8, 10.5);
+        // Integrated raised AUG optic scope
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(1, -10.5, 15, 3.8);
+        ctx.fillRect(3, -7, 3, 3);
+        ctx.fillRect(12, -7, 3, 3);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(15.2, -9.8, 1.4, 2.4);
+        // Grips
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(1, 2, 3.5, 7.5);
+        ctx.fillRect(14, 2, 3.2, 6.8);
+        // Barrel + flash hider
+        ctx.fillStyle = metalGrad(-3.8, -0.6, "#94a3b8", "#334155", "#0f172a");
+        ctx.fillRect(18, -3.6, 17, 2.8);
+        ctx.strokeRect(18, -3.6, 17, 2.8);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(34.5, -4.4, 3.5, 4.2);
+        break;
+      }
+
+      case "sniper": {
+        // AWP / L96 Olive thumbhole sniper chassis
+        ctx.fillStyle = "#3f6212";
+        ctx.beginPath();
+        ctx.moveTo(-18, -3);
+        ctx.lineTo(24, -4);
+        ctx.lineTo(24, 2.5);
+        ctx.lineTo(-10, 3);
+        ctx.lineTo(-18, 6.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cheek riser pad
+        ctx.fillStyle = "#1a2e05";
+        ctx.fillRect(-15, -5.8, 8.5, 2.8);
+        // Detachable mag
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(5, 2, 6, 7.5);
+        // Folded bipod under forend
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(22, 2.5);
+        ctx.lineTo(31, 6.5);
+        ctx.stroke();
+        // Massive telescopic scope with mounts & glowing lens!
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(4, -7, 2.5, 3);
+        ctx.fillRect(14, -7, 2.5, 3);
+        ctx.fillStyle = metalGrad(-11.5, -6.5, "#64748b", "#1e293b", "#090d16");
+        ctx.beginPath();
+        ctx.roundRect(-2, -10.8, 22, 4.2, 1);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillRect(18, -12, 7.5, 6.4);
+        ctx.strokeRect(18, -12, 7.5, 6.4);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(24.8, -11.2, 1.5, 4.8);
+        // Fluted heavy barrel + huge muzzle brake
+        ctx.fillStyle = metalGrad(-4, -0.5, "#cbd5e1", "#475569", "#0f172a");
+        ctx.fillRect(24, -3.5, 25, 2.9);
+        ctx.strokeRect(24, -3.5, 25, 2.9);
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(48, -5, 6, 5.8);
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(49.5, -3.6, 1.2, 3);
+        ctx.fillRect(52, -3.6, 1.2, 3);
+        break;
+      }
+
+      case "minigun": {
+        // M134 Vulcan Heavy Rotary Minigun
+        ctx.fillStyle = metalGrad(-7, 5, "#64748b", "#334155", "#0f172a");
+        ctx.beginPath();
+        ctx.roundRect(-6, -6.5, 19, 11.5, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Top chainsaw carry handle (amber accent)
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -6.5);
+        ctx.lineTo(2, -12);
+        ctx.lineTo(13, -12);
+        ctx.lineTo(14, -6.5);
+        ctx.stroke();
+        // Hanging brass ammo belt
+        ctx.fillStyle = "#eab308";
+        for (let y = 5; y <= 14; y += 3) {
+          ctx.fillRect(4, y, 5, 2.1);
+        }
+        // 6-barrel rotary steel cluster
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 0.9;
+        for (let by = -5; by <= 3.5; by += 2.1) {
+          ctx.fillStyle = metalGrad(by - 1, by + 1.2, "#f1f5f9", "#64748b", "#1e293b");
+          ctx.fillRect(13, by, 30, 2.1);
+          ctx.strokeRect(13, by, 30, 2.1);
+        }
+        // Brass clamp collars
+        ctx.fillStyle = "#b45309";
+        ctx.fillRect(21, -6.2, 3.2, 11.8);
+        ctx.fillRect(32, -6.2, 3.2, 11.8);
+        ctx.fillRect(40, -6.2, 2.6, 11.8);
+        break;
+      }
+
+      case "rpg": {
+        // Flared rear exhaust cone
+        ctx.fillStyle = "#374151";
+        ctx.beginPath();
+        ctx.moveTo(-16, -6.5);
+        ctx.lineTo(-9, -3.5);
+        ctx.lineTo(-9, 3.5);
+        ctx.lineTo(-16, 6.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Steel launch tube + brown wooden heat shield
+        ctx.fillStyle = metalGrad(-4, 4, "#9ca3af", "#4b5563", "#1f2937");
+        ctx.fillRect(-9, -3.5, 42, 7);
+        ctx.strokeRect(-9, -3.5, 42, 7);
+        ctx.fillStyle = woodGrad(-4.6, 4.6);
+        ctx.fillRect(3, -4.6, 19, 9.2);
+        ctx.strokeRect(3, -4.6, 19, 9.2);
+        // Pistol & forward grips
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(4, 4.6, 3.8, 7.5);
+        ctx.fillRect(19, 4.6, 3.5, 6.8);
+        // Iconic PG-7V Warhead nose cone sticking out front!
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.moveTo(33, -2.8);
+        ctx.lineTo(40, -6.8);
+        ctx.lineTo(50, -0.5);
+        ctx.lineTo(50, 0.5);
+        ctx.lineTo(40, 6.8);
+        ctx.lineTo(33, 2.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(40, -5.8, 3, 11.6);
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(48, -2, 3, 4);
+        break;
+      }
+
+      case "flamethrower": {
+        // M2 Industrial Flamethrower
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-10, -2, 12, 4);
+        // Red & yellow pressurized fuel tank
+        ctx.fillStyle = metalGrad(0.5, 10, "#ef4444", "#b91c1c", "#7f1d1d");
+        ctx.beginPath();
+        ctx.roundRect(4, 0.5, 18, 9, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(10, 0.5, 4, 9);
+        // Upper metal frame + nozzle pipe
+        ctx.fillStyle = metalGrad(-4.8, 0.5, "#cbd5e1", "#475569", "#1e293b");
+        ctx.fillRect(0, -4.5, 34, 4.6);
+        ctx.strokeRect(0, -4.5, 34, 4.6);
+        // Pressure gauge
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(8, -5.5, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Nozzle shield + blue pilot flame!
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(32, -6, 6, 7.6);
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(38, -2);
+        ctx.lineTo(44, -4);
+        ctx.lineTo(42, 0.5);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+
+      case "plasma": {
+        // Sleek Sci-Fi Railgun / Phazor
+        ctx.fillStyle = metalGrad(-5.5, 3.5, "#f8fafc", "#cbd5e1", "#475569");
+        ctx.beginPath();
+        ctx.roundRect(-8, -5.5, 24, 9, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        // Dual cyan energy rails
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(15, -5.8, 17, 2.8);
+        ctx.fillRect(15, 0.6, 17, 2.8);
+        // Glowing plasma core & capacitor beam
+        ctx.save();
+        ctx.fillStyle = "#22d3ee";
+        ctx.shadowColor = "#06b6d4";
+        ctx.shadowBlur = 12;
+        ctx.fillRect(2, -2.5, 30, 2.8);
+        ctx.beginPath();
+        ctx.arc(6, -1.2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        break;
+      }
+
+      case "gasgun": {
+        // Heavy M32 Gas Grenade Launcher
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(-13, -3.5, 11, 5);
+        ctx.fillRect(-1, 2, 4, 8);
+        // Thick olive barrel
+        ctx.fillStyle = metalGrad(-5.5, 2.2, "#4ade80", "#15803d", "#052e16");
+        ctx.fillRect(14, -5, 20, 7);
+        ctx.strokeRect(14, -5, 20, 7);
+        // Rotating drum cylinder with lime gas canisters
+        ctx.fillStyle = "#3f6212";
+        ctx.beginPath();
+        ctx.roundRect(1, -6.5, 14, 11, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#a3e635";
+        ctx.fillRect(3.5, -5, 9, 3);
+        ctx.fillRect(3.5, 0, 9, 3);
+        // Hazard muzzle ring
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(30, -5.8, 4.2, 8.6);
+        break;
+      }
+
+      default: {
+        ctx.fillStyle = metalGrad(-4, 4);
+        ctx.fillRect(-2, -4, 24, 7);
+        ctx.strokeRect(-2, -4, 24, 7);
+      }
     }
 
     ctx.restore();
