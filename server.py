@@ -32,6 +32,7 @@ mimetypes.add_type("image/svg+xml", ".svg")
 mimetypes.add_type("image/png", ".png")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("video/mp4", ".mp4")
+mimetypes.add_type("audio/mpeg", ".mp3")
 
 
 def get_lan_ip() -> str:
