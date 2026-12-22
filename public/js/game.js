@@ -156,6 +156,7 @@
       throwableType: "frag", // "frag" | "proxy" | "gas"
       kills: 0,
       deaths: 0,
+      streak: 0,
       bubbleText: "",
       bubbleTimer: 0,
       // Bot AI memory
@@ -470,9 +471,25 @@
       }
       case "kill":
         if (gameRunning) {
-          addKillFeed(`${msg.killerName} ▸ [${msg.weapon}] ▸ ${msg.victimName}`, "#f87171");
+          addKillFeed(`${msg.killerName} ▸ [${msg.weapon}] ▸ ${msg.victimName}`, msg.killerId === myNetId ? "#4ade80" : "#f87171");
           const v = players.get(msg.victimId);
-          if (v) burstParticles(v.x, v.y, 18, "#ef4444", 220);
+          if (v) {
+            v.streak = 0;
+            burstParticles(v.x, v.y, 18, "#ef4444", 220);
+          }
+          if (msg.killerId === myNetId) {
+            const me = getLocalPlayer();
+            if (me) {
+              me.streak = (me.streak || 0) + 1;
+              AUDIO.playKill();
+              if (me.streak > 0 && me.streak % 3 === 0) {
+                AUDIO.playStreak3();
+                addKillFeed(`🔥 ${me.name} — ${me.streak} KILL STREAK! 🔥`, "#facc15");
+                showBubble(me, `${me.streak}x STREAK!!`, 2.8);
+                floatingTexts.push({ x: me.x, y: me.y - 60, text: `🔥 ${me.streak} KILL STREAK!`, color: "#facc15", life: 2.2 });
+              }
+            }
+          }
         }
         break;
       case "pickup":
@@ -815,21 +832,36 @@
       target.alive = false;
       target.respawnTimer = 3.0;
       target.deaths++;
-      AUDIO.updateJetpack(false);
+      target.streak = 0;
+      if (target.id === myNetId) {
+        AUDIO.updateJetpack(false);
+        AUDIO.playDeath();
+      }
       burstParticles(target.x, target.y, 24, "#ef4444", 260);
       burstParticles(target.x, target.y, 12, "#fde047", 170);
 
       const killer = players.get(attackerId);
       if (killer && killer.id !== target.id) {
         killer.kills++;
-        if (killer.id === myNetId) {
+        const creditStreakLocally = isSolo || target.isBot;
+        if (creditStreakLocally) {
+          killer.streak = (killer.streak || 0) + 1;
+        }
+        if (killer.id === myNetId && creditStreakLocally) {
           AUDIO.playKill();
           showBubble(killer, randomQuote(killer.charId), 2.1);
+          if (killer.streak > 0 && killer.streak % 3 === 0) {
+            AUDIO.playStreak3();
+            addKillFeed(`🔥 ${killer.name} — ${killer.streak} KILL STREAK! 🔥`, "#facc15");
+            showBubble(killer, `${killer.streak}x STREAK!!`, 2.8);
+            floatingTexts.push({ x: killer.x, y: killer.y - 60, text: `🔥 ${killer.streak} KILL STREAK!`, color: "#facc15", life: 2.2 });
+          }
         }
         addKillFeed(`${killer.name} ▸ [${weaponName}] ▸ ${target.name}`, killer.id === myNetId ? "#4ade80" : "#f87171");
         if (!isSolo && (target.id === myNetId || (target.isBot && isHost))) {
           wsSend({
             type: "kill",
+            killerId: killer.id,
             killerName: killer.name,
             victimName: target.name,
             victimId: target.id,
@@ -857,6 +889,7 @@
     p.armor = ch.startArmor;
     p.fuel = p.maxFuel;
     p.alive = true;
+    p.streak = 0;
     p.grenades = Math.max(p.grenades, ch.startGrenades);
     const lo = LOADOUTS.find((l) => l.id === selectedLoadout) || LOADOUTS[0];
     if (!p.isBot) {

@@ -6,6 +6,28 @@ window.GM_AUDIO = (function () {
   let muted = false;
   let jetGain = null;
   let jetSrc = null;
+  let streakAudio = null;
+  let deathAudio = null;
+
+  function getStreakAudio() {
+    if (!streakAudio) {
+      const src = location.protocol === "file:" ? "public/streak3.mp3" : "/streak3.mp3";
+      streakAudio = new Audio(src);
+      streakAudio.preload = "auto";
+      streakAudio.volume = 1.0;
+    }
+    return streakAudio;
+  }
+
+  function getDeathAudio() {
+    if (!deathAudio) {
+      const src = location.protocol === "file:" ? "public/death.mp3" : "/death.mp3";
+      deathAudio = new Audio(src);
+      deathAudio.preload = "auto";
+      deathAudio.volume = 1.0;
+    }
+    return deathAudio;
+  }
 
   function ensure() {
     if (muted) return null;
@@ -25,6 +47,10 @@ window.GM_AUDIO = (function () {
 
   function unlock() {
     ensure();
+    try {
+      getStreakAudio().load();
+      getDeathAudio().load();
+    } catch (_) {}
   }
 
   function setMuted(m) {
@@ -162,6 +188,28 @@ window.GM_AUDIO = (function () {
     setTimeout(() => tone(660, 880, 0.16, "triangle", 0.18), 90);
   }
 
+  function playStreak3() {
+    if (muted) return;
+    try {
+      const sa = getStreakAudio();
+      sa.currentTime = 0;
+      sa.volume = 1.0;
+      const p = sa.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
+  function playDeath() {
+    if (muted) return;
+    try {
+      const da = getDeathAudio();
+      da.currentTime = 0;
+      da.volume = 1.0;
+      const p = da.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
   function playCattle(kind = "cow", volScale = 0.8) {
     const c = ensure();
     if (!c) return;
@@ -245,6 +293,8 @@ window.GM_AUDIO = (function () {
     playPickup,
     playHit,
     playKill,
+    playStreak3,
+    playDeath,
     playCattle,
     updateJetpack,
   };
