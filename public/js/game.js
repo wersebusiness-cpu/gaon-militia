@@ -72,20 +72,60 @@
   let touchBoostBtn = false;
   const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
-  function tryEnterFullscreen() {
+  let fsToastTimer = null;
+  function showFsToast(text, ms = 4200) {
+    const el = $("fsToast");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("hidden");
+    if (fsToastTimer) clearTimeout(fsToastTimer);
+    fsToastTimer = setTimeout(() => el.classList.add("hidden"), ms);
+  }
+
+  function isIOSDevice() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function tryEnterFullscreen(showGuideIfUnsupported = false) {
     try {
+      // Already running as installed Home Screen PWA (true fullscreen!)
+      if (window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches) {
+        if (showGuideIfUnsupported) showFsToast("Already running in App Fullscreen! ✅", 2000);
+        return;
+      }
       const el = document.documentElement;
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        if (el.requestFullscreen) {
-          el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
+      const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if (req && !isIOSDevice()) {
+        const res = req.call(el, { navigationUI: "hide" });
+        if (res && typeof res.then === "function") {
+          res
+            .then(() => {
+              if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock("landscape").catch(() => {});
+              }
+              if (showGuideIfUnsupported) showFsToast("Fullscreen ON! ✅", 1800);
+            })
+            .catch(() => {
+              if (showGuideIfUnsupported) {
+                showFsToast("Android Chrome: ⋮ menu → 'Install App / Add to Home Screen' se 100% fullscreen chalega!", 5200);
+              }
+            });
+        } else if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } else if (showGuideIfUnsupported) {
+        if (isIOSDevice()) {
+          showFsToast("iPhone pe true Fullscreen ke liye: Share (⬆️) → 'Add to Home Screen' dabao aur app icon se kholo!", 6000);
+        } else {
+          showFsToast("Browser menu (⋮) → 'Add to Home Screen / Install App' se Fullscreen chalega!", 5200);
         }
       }
-      if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock("landscape").catch(() => {});
+      setTimeout(() => window.scrollTo(0, 1), 120);
+    } catch (_) {
+      if (showGuideIfUnsupported) {
+        showFsToast("Browser menu → 'Add to Home Screen' karke Fullscreen mein khelo!", 5000);
       }
-    } catch (_) {}
+    }
   }
 
   function checkOrientation() {
@@ -2368,13 +2408,17 @@
       AUDIO.setMuted(!AUDIO.isMuted());
       $("btnMute").textContent = AUDIO.isMuted() ? "🔇" : "🔊";
     };
-    $("btnFullscreen").onclick = () => {
+    const toggleFs = () => {
       if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        tryEnterFullscreen();
+        tryEnterFullscreen(true);
       } else {
-        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+        try {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+        } catch (_) {}
       }
     };
+    $("btnFullscreen").onclick = toggleFs;
+    if ($("btnMenuFs")) $("btnMenuFs").onclick = toggleFs;
     $("btnCopyInvite").onclick = () => {
       if (!currentRoom) return;
       const url = `${location.origin}/?room=${currentRoom.code}`;
