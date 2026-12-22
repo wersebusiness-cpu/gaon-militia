@@ -62,8 +62,18 @@
   let lastFrame = 0;
   let hitMarkerTimer = 0;
 
-  // Camera
+  // Camera + Manual Scope Switcher (1x / 2x / 3x / 4x / 6x)
+  const SCOPE_LEVELS = [1, 2, 3, 4, 6];
+  const SCOPE_ZOOM = { 1: 1.0, 2: 0.72, 3: 0.56, 4: 0.45, 6: 0.34 };
+  let scopeIndex = 0;
   const cam = { x: 1200, y: 800, zoom: 1.0, shake: 0 };
+
+  function cycleScope(dir = 1) {
+    scopeIndex = (scopeIndex + dir + SCOPE_LEVELS.length) % SCOPE_LEVELS.length;
+    const lvl = SCOPE_LEVELS[scopeIndex];
+    if ($("btnScope")) $("btnScope").textContent = `🔭 ${lvl}x`;
+    showFsToast(`Scope: ${lvl}x`, 1100);
+  }
 
   // Input state
   const keys = {};
@@ -1703,14 +1713,18 @@
       if (killFeed[i].timer <= 0) killFeed.splice(i, 1);
     }
 
-    // Camera tracking with smooth zoom (sniper zooms out!)
+    // Camera tracking with smooth zoom (combines manual 1x/2x/3x/4x/6x scope + sniper bonus!)
     const local = getLocalPlayer();
     if (local) {
       const w = WEAPON_MAP[local.slots[local.activeSlot]?.id];
-      const targetZoom = clamp((w?.zoom ? 1 / w.zoom : 1.0) * (canvas.width < 800 ? 0.78 : 1.0), 0.56, 1.05);
-      cam.zoom += (targetZoom - cam.zoom) * Math.min(1, 5 * dt);
-      const lookX = Math.cos(local.aimAngle) * 75;
-      const lookY = Math.sin(local.aimAngle) * 45;
+      const scopeLvl = SCOPE_LEVELS[scopeIndex] || 1;
+      const manualZoom = SCOPE_ZOOM[scopeLvl] || 1.0;
+      const gunBonus = scopeLvl === 1 && w?.zoom ? 1 / w.zoom : 1.0;
+      const targetZoom = clamp(manualZoom * gunBonus * (canvas.width < 800 ? 0.86 : 1.0), 0.32, 1.05);
+      cam.zoom += (targetZoom - cam.zoom) * Math.min(1, 6 * dt);
+      const lookScale = 1 + (scopeLvl - 1) * 0.42;
+      const lookX = Math.cos(local.aimAngle) * 75 * lookScale;
+      const lookY = Math.sin(local.aimAngle) * 45 * lookScale;
       cam.x += (local.x + lookX - cam.x) * Math.min(1, 7.5 * dt);
       cam.y += (local.y + lookY - cam.y) * Math.min(1, 7.5 * dt);
     }
@@ -2188,6 +2202,7 @@
       p.throwableType = types[(types.indexOf(p.throwableType) + 1) % types.length];
     }
     if (e.code === "KeyB") toggleArmory();
+    if (e.code === "KeyZ") cycleScope(1);
     if (e.code === "Tab") showScoreboard = true;
   });
 
@@ -2213,6 +2228,11 @@
     mouse.down = false;
   });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("wheel", (e) => {
+    if (!gameRunning || armoryOpen) return;
+    cycleScope(e.deltaY > 0 ? 1 : -1);
+    e.preventDefault();
+  }, { passive: false });
 
   // Touch Dual Joysticks (fixed-center origin + multi-touch identifier safe for Android & iOS!)
   const leftZone = $("joyLeft");
@@ -2422,6 +2442,7 @@
     $("btnPlayAgain").onclick = () => (isSolo ? startSoloMatch() : backToMenu());
     $("btnHudMenu").onclick = backToMenu;
     $("btnArmory").onclick = toggleArmory;
+    if ($("btnScope")) $("btnScope").onclick = () => cycleScope(1);
     $("btnCloseArmory").onclick = toggleArmory;
     $("btnMute").onclick = () => {
       AUDIO.setMuted(!AUDIO.isMuted());
