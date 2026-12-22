@@ -61,6 +61,9 @@
   let timeNow = 0;
   let lastFrame = 0;
   let hitMarkerTimer = 0;
+  let hudAccum = 0;
+  let killFeedDirty = true;
+  let lastScoreboardUpdate = 0;
 
   // Camera + Manual Scope Switcher (1x / 2x / 3x / 4x / 6x)
   const SCOPE_LEVELS = [1, 2, 3, 4, 6];
@@ -575,11 +578,16 @@
           p = createPlayer(msg.from, msg.name || "Agent", msg.charId || "boss", false, msg.team || 0);
           players.set(msg.from, p);
         }
-        p.x = msg.x;
-        p.y = msg.y;
+        p.tx = msg.x;
+        p.ty = msg.y;
+        p.taim = msg.aim;
+        if (Math.hypot(msg.x - p.x, msg.y - p.y) > 180) {
+          p.x = msg.x;
+          p.y = msg.y;
+          p.aimAngle = msg.aim;
+        }
         p.vx = msg.vx;
         p.vy = msg.vy;
-        p.aimAngle = msg.aim;
         p.thrusting = msg.th;
         p.fuel = msg.fl;
         p.crouching = msg.cr;
@@ -655,8 +663,9 @@
           for (const sc of msg.list) {
             const c = cattle.find((x) => x.id === sc.id);
             if (c) {
-              c.x = sc.x;
-              c.y = sc.y;
+              c.tx = sc.x;
+              c.ty = sc.y;
+              if (Math.abs(sc.x - c.x) > 180) c.x = sc.x;
               c.vx = sc.vx;
               c.facing = sc.f;
               c.chargeTimer = sc.ch;
@@ -677,11 +686,16 @@
               b = createPlayer(sb.id, sb.n, sb.c, true, sb.tm);
               players.set(sb.id, b);
             }
-            b.x = sb.x;
-            b.y = sb.y;
+            b.tx = sb.x;
+            b.ty = sb.y;
+            b.taim = sb.a;
+            if (Math.hypot(sb.x - b.x, sb.y - b.y) > 180) {
+              b.x = sb.x;
+              b.y = sb.y;
+              b.aimAngle = sb.a;
+            }
             b.vx = sb.vx;
             b.vy = sb.vy;
-            b.aimAngle = sb.a;
             b.hp = sb.hp;
             b.alive = sb.al;
             b.thrusting = sb.th;
@@ -810,7 +824,7 @@
         len: w.cat === "Shotgun" ? 6.5 : 4.5,
         life: 1.6,
       });
-      if (casings.length > 65) casings.shift();
+      if (casings.length > 30) casings.shift();
     }
     burstParticles(
       x,
@@ -1082,10 +1096,12 @@
   function addKillFeed(text, color = "#f8fafc") {
     killFeed.unshift({ text, color, timer: 5.5 });
     if (killFeed.length > 5) killFeed.pop();
+    killFeedDirty = true;
   }
 
   function burstParticles(x, y, count, color, speed) {
-    for (let i = 0; i < count; i++) {
+    const cap = Math.min(count, Math.max(0, 90 - particles.length));
+    for (let i = 0; i < cap; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = rand(speed * 0.25, speed);
       particles.push({
@@ -1362,7 +1378,12 @@
         }
       }
 
-      if (!isHost && !isSolo) continue;
+      if (!isHost && !isSolo) {
+        if (c.tx !== undefined) {
+          c.x += (c.tx - c.x) * Math.min(1, 10 * dt);
+        }
+        continue;
+      }
 
       if (c.chargeTimer > 0) {
         c.chargeTimer -= dt;
@@ -1537,6 +1558,17 @@
         updateBotAI(p, dt);
         p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
         moveWithCollisions(p, dt);
+      } else if (p.tx !== undefined) {
+        // Smooth remote player/bot interpolation (eliminates choppy/laggy jumps!)
+        const k = Math.min(1, 14 * dt);
+        p.x += (p.tx - p.x) * k;
+        p.y += (p.ty - p.y) * k;
+        if (p.taim !== undefined) {
+          let da = p.taim - p.aimAngle;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          p.aimAngle += da * k;
+        }
       }
     }
 
@@ -1710,7 +1742,10 @@
     // Kill feed decay
     for (let i = killFeed.length - 1; i >= 0; i--) {
       killFeed[i].timer -= dt;
-      if (killFeed[i].timer <= 0) killFeed.splice(i, 1);
+      if (killFeed[i].timer <= 0) {
+        killFeed.splice(i, 1);
+        killFeedDirty = true;
+      }
     }
 
     // Camera tracking with smooth zoom (combines manual 1x/2x/3x/4x/6x scope + sniper bonus!)
@@ -1729,9 +1764,9 @@
       cam.y += (local.y + lookY - cam.y) * Math.min(1, 7.5 * dt);
     }
 
-    // Network sync
+    // Network sync (tuned rates for buttery low-lag mobile multiplayer!)
     if (!isSolo && wsConnected) {
-      if (local && timeNow - lastNetSend > 0.045) {
+      if (local && timeNow - lastNetSend > 0.07) {
         lastNetSend = timeNow;
         wsSend({
           type: "state",
@@ -1756,7 +1791,7 @@
           d: local.deaths,
         });
       }
-      if (isHost && timeNow - lastHostSync > 0.12) {
+      if (isHost && timeNow - lastHostSync > 0.18) {
         lastHostSync = timeNow;
         wsSend({
           type: "cattle",
@@ -1797,7 +1832,11 @@
       }
     }
 
-    updateHUD();
+    hudAccum += dt;
+    if (hudAccum >= 0.1) {
+      hudAccum = 0;
+      updateHUD();
+    }
   }
 
   // ===== RENDER =====
@@ -1962,10 +2001,10 @@
       ctx.rotate(Math.atan2(b.vy, b.vx));
       ctx.fillStyle = b.color;
       if (b.type === "plasma") {
-        ctx.shadowColor = "#06b6d4";
-        ctx.shadowBlur = 10;
+        ctx.fillStyle = "rgba(6,182,212,0.4)";
+        ctx.fillRect(-13, -5, 26, 10);
+        ctx.fillStyle = "#67e8f9";
         ctx.fillRect(-10, -2.5, 20, 5);
-        ctx.shadowBlur = 0;
       } else if (b.type === "flame") {
         ctx.globalAlpha = 0.85;
         ctx.beginPath();
@@ -2007,15 +2046,17 @@
       ctx.restore();
     }
 
-    // Directional tactical muzzle flashes
+    // Directional tactical muzzle flashes (fast layered glow — zero shadowBlur lag!)
     for (const mf of muzzleFlashes) {
       ctx.save();
       ctx.translate(mf.x, mf.y);
       ctx.rotate(mf.angle);
       ctx.scale(mf.scale, mf.scale);
+      ctx.fillStyle = "rgba(249,115,22,0.55)";
+      ctx.beginPath();
+      ctx.arc(8, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "rgba(255,250,205,0.96)";
-      ctx.shadowColor = "#f97316";
-      ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.moveTo(0, -3);
       ctx.lineTo(14, -7);
@@ -2113,27 +2154,33 @@
       hint.classList.add("hidden");
     }
 
-    // Kill feed DOM
-    $("killFeed").innerHTML = killFeed
-      .map((k) => `<div class="kf-item" style="border-left-color:${k.color}">${k.text}</div>`)
-      .join("");
+    // Kill feed DOM (only re-render when entries change — stops mobile reflow lag!)
+    if (killFeedDirty) {
+      killFeedDirty = false;
+      $("killFeed").innerHTML = killFeed
+        .map((k) => `<div class="kf-item" style="border-left-color:${k.color}">${k.text}</div>`)
+        .join("");
+    }
 
-    // Tab scoreboard
+    // Tab scoreboard (throttled to 4 Hz when open)
     const sb = $("scoreboard");
     if (showScoreboard) {
       sb.classList.remove("hidden");
-      const list = Array.from(players.values()).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-      sb.innerHTML =
-        `<h3>SCOREBOARD • First to ${selectedScoreLimit}</h3>` +
-        list
-          .map(
-            (x, i) => `
+      if (timeNow - lastScoreboardUpdate > 0.25) {
+        lastScoreboardUpdate = timeNow;
+        const list = Array.from(players.values()).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+        sb.innerHTML =
+          `<h3>SCOREBOARD • First to ${selectedScoreLimit}</h3>` +
+          list
+            .map(
+              (x, i) => `
           <div class="score-row ${x.id === myNetId ? "me" : ""}">
             <span>#${i + 1} ${x.name} (${getCharDef(x.charId).name})</span>
             <span>${x.kills} K • ${x.deaths} D</span>
           </div>`
-          )
-          .join("");
+            )
+            .join("");
+      }
     } else {
       sb.classList.add("hidden");
     }

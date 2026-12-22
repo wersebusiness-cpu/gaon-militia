@@ -653,16 +653,14 @@ window.GM_SPRITES = (function () {
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(15, -5.8, 17, 2.8);
         ctx.fillRect(15, 0.6, 17, 2.8);
-        // Glowing plasma core & capacitor beam
-        ctx.save();
+        // Glowing plasma core & capacitor beam (layered glow — zero shadowBlur lag!)
+        ctx.fillStyle = "rgba(6,182,212,0.38)";
+        ctx.fillRect(0, -4.5, 34, 6.8);
         ctx.fillStyle = "#22d3ee";
-        ctx.shadowColor = "#06b6d4";
-        ctx.shadowBlur = 12;
         ctx.fillRect(2, -2.5, 30, 2.8);
         ctx.beginPath();
         ctx.arc(6, -1.2, 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
         break;
       }
 
