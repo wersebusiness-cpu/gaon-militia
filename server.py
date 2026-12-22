@@ -62,17 +62,15 @@ class WSClient:
         self.closed = False
         self.lock = asyncio.Lock()
 
-    async def send_json(self, payload: dict):
+    async def send_frame(self, payload: bytes, opcode: int = 0x1, droppable: bool = False):
         if self.closed:
             return
-        try:
-            data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-            await self.send_frame(data, opcode=0x1)
-        except Exception:
+        transport = self.writer.transport
+        if transport is None or transport.is_closing():
             self.closed = True
-
-    async def send_frame(self, payload: bytes, opcode: int = 0x1):
-        if self.closed:
+            return
+        # Drop stale movement frames if a slow mobile client backs up (prevents room-wide lag!)
+        if droppable and transport.get_write_buffer_size() > 32768:
             return
         length = len(payload)
         header = bytearray([0x80 | (opcode & 0x0F)])
@@ -84,12 +82,22 @@ class WSClient:
         else:
             header.append(127)
             header.extend(struct.pack("!Q", length))
-        async with self.lock:
-            try:
-                self.writer.write(bytes(header) + payload)
+        try:
+            self.writer.write(bytes(header) + payload)
+            if not droppable and transport.get_write_buffer_size() > 16384:
                 await self.writer.drain()
-            except Exception:
-                self.closed = True
+        except Exception:
+            self.closed = True
+
+    async def send_json(self, payload: dict):
+        if self.closed:
+            return
+        try:
+            droppable = payload.get("type") in ("state", "cattle", "bot_state")
+            data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            await self.send_frame(data, opcode=0x1, droppable=droppable)
+        except Exception:
+            self.closed = True
 
     async def read_message(self):
         """Read a single RFC 6455 WebSocket message. Returns str or None on close."""
@@ -363,6 +371,14 @@ class GameServer:
         )
         writer.write(response.encode("utf-8"))
         await writer.drain()
+
+        # Disable Nagle's algorithm (TCP_NODELAY) for instant low-latency multiplayer packets!
+        try:
+            sock = writer.get_extra_info("socket")
+            if sock is not None:
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
 
         client = WSClient(reader, writer, self.next_id())
         self.clients[client.id] = client
