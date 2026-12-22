@@ -5,10 +5,11 @@
   const AUDIO = window.GM_AUDIO;
   const SPRITES = window.GM_SPRITES;
 
-  const GRAVITY = 1120;
-  const JETPACK_THRUST = 1980;
-  const MAX_FALL = 640;
-  const MOVE_SPEED = 290;
+  const GRAVITY = 1050;
+  const JETPACK_THRUST = 1520;
+  const MAX_RISE = -340;
+  const MAX_FALL = 560;
+  const MOVE_SPEED = 265;
   const BOT_NAMES = ["GullyBoss", "Chacha_OP", "Bittu_Pro", "Raju_Bhai", "SinghamJr", "Daku_99"];
 
   // DOM helpers
@@ -1222,14 +1223,14 @@
     const accel = p.onGround ? 14 : 6.5;
     p.vx += (mx * MOVE_SPEED * moveMult - p.vx) * Math.min(1, accel * dt);
 
-    // Jetpack / Jump!
+    // Jetpack / Jump! (smooth controllable hover with upward speed cap!)
     if (boost && p.fuel > 0) {
       if (p.onGround) {
-        p.vy = -410;
+        p.vy = -290;
         p.onGround = false;
       }
-      p.vy -= JETPACK_THRUST * dt;
-      p.fuel = Math.max(0, p.fuel - 36 * dt);
+      p.vy = Math.max(MAX_RISE, p.vy - JETPACK_THRUST * dt);
+      p.fuel = Math.max(0, p.fuel - 28 * dt);
       p.thrusting = true;
       AUDIO.updateJetpack(true);
       if (Math.random() < 0.7) {
@@ -1250,8 +1251,16 @@
       p.fuel = Math.min(p.maxFuel, p.fuel + (p.onGround ? 44 : 16) * dt);
     }
 
-    // Aiming (Mouse or Touch Right Stick)
-    if (touchAim.active && Math.hypot(touchAim.dx, touchAim.dy) > 10) {
+    // Aiming (Touch Right Stick NEVER falls back to mouse=(0,0) on phones!)
+    if (isTouch) {
+      if (touchAim.active && Math.hypot(touchAim.dx, touchAim.dy) > 6) {
+        p.aimAngle = Math.atan2(touchAim.dy, touchAim.dx);
+        if (touchAim.firing) firePlayer(p);
+      } else if (touchMove.active && Math.abs(touchMove.dx) > 14 && !touchAim.active) {
+        // Face movement direction smoothly when not actively aiming
+        p.aimAngle = touchMove.dx >= 0 ? 0 : Math.PI;
+      }
+    } else if (touchAim.active && Math.hypot(touchAim.dx, touchAim.dy) > 6) {
       p.aimAngle = Math.atan2(touchAim.dy, touchAim.dx);
       if (touchAim.firing) firePlayer(p);
     } else {
@@ -2205,27 +2214,42 @@
   });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // Touch Dual Joysticks (multi-touch identifier safe for Android & iOS!)
+  // Touch Dual Joysticks (fixed-center origin + multi-touch identifier safe for Android & iOS!)
   const leftZone = $("joyLeft");
   const rightZone = $("joyRight");
+
+  function updateStickFromTouch(zone, knobId, state, t, fireThreshold) {
+    const r = zone.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const rawX = t.clientX - cx;
+    const rawY = t.clientY - cy;
+    const mag = Math.hypot(rawX, rawY);
+    const maxR = Math.min(50, r.width * 0.48);
+    if (mag > maxR) {
+      state.dx = (rawX / mag) * maxR;
+      state.dy = (rawY / mag) * maxR;
+    } else {
+      state.dx = rawX;
+      state.dy = rawY;
+    }
+    if (fireThreshold) state.firing = mag > fireThreshold;
+    $(knobId).style.transform = `translate(${state.dx.toFixed(1)}px, ${state.dy.toFixed(1)}px)`;
+  }
+
   leftZone.addEventListener("touchstart", (e) => {
     AUDIO.unlock();
     const t = e.changedTouches[0];
     if (touchMove.active) return;
     touchMove.active = true;
     touchMove.id = t.identifier;
-    touchMove.sx = t.clientX;
-    touchMove.sy = t.clientY;
-    touchMove.dx = 0;
-    touchMove.dy = 0;
+    updateStickFromTouch(leftZone, "joyLeftKnob", touchMove, t, 0);
     e.preventDefault();
   }, { passive: false });
   leftZone.addEventListener("touchmove", (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === touchMove.id) {
-        touchMove.dx = clamp(t.clientX - touchMove.sx, -55, 55);
-        touchMove.dy = clamp(t.clientY - touchMove.sy, -55, 55);
-        $("joyLeftKnob").style.transform = `translate(${touchMove.dx}px, ${touchMove.dy}px)`;
+        updateStickFromTouch(leftZone, "joyLeftKnob", touchMove, t, 0);
       }
     }
     e.preventDefault();
@@ -2250,20 +2274,13 @@
     if (touchAim.active) return;
     touchAim.active = true;
     touchAim.id = t.identifier;
-    touchAim.sx = t.clientX;
-    touchAim.sy = t.clientY;
-    touchAim.dx = 0;
-    touchAim.dy = 0;
-    touchAim.firing = false;
+    updateStickFromTouch(rightZone, "joyRightKnob", touchAim, t, 18);
     e.preventDefault();
   }, { passive: false });
   rightZone.addEventListener("touchmove", (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === touchAim.id) {
-        touchAim.dx = clamp(t.clientX - touchAim.sx, -55, 55);
-        touchAim.dy = clamp(t.clientY - touchAim.sy, -55, 55);
-        touchAim.firing = Math.hypot(touchAim.dx, touchAim.dy) > 22;
-        $("joyRightKnob").style.transform = `translate(${touchAim.dx}px, ${touchAim.dy}px)`;
+        updateStickFromTouch(rightZone, "joyRightKnob", touchAim, t, 18);
       }
     }
     e.preventDefault();
@@ -2273,6 +2290,8 @@
       if (t.identifier === touchAim.id) {
         touchAim.active = false;
         touchAim.id = null;
+        touchAim.dx = 0;
+        touchAim.dy = 0;
         touchAim.firing = false;
         $("joyRightKnob").style.transform = `translate(0px, 0px)`;
       }
