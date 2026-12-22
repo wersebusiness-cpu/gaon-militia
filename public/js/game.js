@@ -2171,10 +2171,28 @@
     $("tbPickup").onclick = () => getLocalPlayer() && tryPickup(getLocalPlayer());
     $("tbArmory").onclick = toggleArmory;
 
-    // Auto-fill ?room=CODE from invite link!
+    // Auto-fill ?room=CODE from invite link (and skip intro directly for faster room join!)
     const roomParam = new URLSearchParams(location.search).get("room");
+    const introOverlay = $("introOverlay");
+    const introIframe = $("introIframe");
+    const introSrc = "https://www.youtube-nocookie.com/embed/98RbX_4C1ig?autoplay=1&rel=0&modestbranding=1&playsinline=1";
+    function closeIntro() {
+      if (introOverlay) introOverlay.classList.add("hidden");
+      if (introIframe) introIframe.src = "";
+      $("menuOverlay").classList.remove("hidden");
+      AUDIO.unlock();
+    }
+    function openIntro() {
+      if (introIframe) introIframe.src = introSrc;
+      $("menuOverlay").classList.add("hidden");
+      if (introOverlay) introOverlay.classList.remove("hidden");
+    }
+    if ($("btnSkipIntro")) $("btnSkipIntro").onclick = closeIntro;
+    if ($("btnWatchIntro")) $("btnWatchIntro").onclick = openIntro;
+
     if (roomParam) {
       $("joinCodeInput").value = roomParam.toUpperCase().slice(0, 4);
+      closeIntro();
     }
 
     // Register Service Worker for Android & iOS installable PWA
