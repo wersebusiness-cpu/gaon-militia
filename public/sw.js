@@ -1,5 +1,5 @@
 /* Gaon Militia - Service Worker for Android & iOS Installable PWA */
-const CACHE_NAME = "gaon-militia-v15";
+const CACHE_NAME = "gaon-militia-v16";
 const ASSETS = [
   "/",
   "/index.html",
