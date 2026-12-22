@@ -1,0 +1,15 @@
+{
+  "appId": "com.gaonmilitia.game",
+  "appName": "Gaon Militia",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#140f0c"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+GAON MILITIA - HAMESHA KAISE CHALAYEIN?
+=======================================
+
+1) PC PE BAND HONE KE BAAD KYUN NAHI CHALTA THA?
+   "http://localhost:8080" sirf tab chalta hai jab server.py ON ho.
+   Antigravity ya PC band hone ke baad server.py band ho jata hai.
+
+2) AB HAMESHA CHALANE KE 3 PAKKE TAREEKE:
+
+   [A] PC + Wi-Fi Multiplayer (1 Click - Hamesha Chalega):
+       Folder kholo -> "start_game.bat" pe double-click karo.
+       (Yeh khud server ON karega aur browser mein game khol dega!
+        Antigravity ki zaroorat bilkul nahi.)
+       Phone (Android/iOS) same Wi-Fi pe ho toh terminal mein dikhne wala
+       http://192.168.x.x:8080 link khol lena.
+
+   [B] Bina Server / Bina Python / Bina Internet (100% Permanent):
+       "PLAY_OFFLINE.html" pe seedha double-click karo!
+       Solo vs Bots, 3 characters, 16 guns, 3 maps, cows & buffalos
+       sab LIFETIME chalenge!
+
+   [C] 24x7 Online Link (PC BAND ho tab bhi Android/iOS pe dosto ke saath):
+       Is folder ko GitHub pe upload karo -> https://render.com pe
+       New -> Blueprint -> is repo ko select karo (render.yaml already ready hai!).
+       Tumhe ek permanent https://gaon-militia.onrender.com link mil jayega
+       jo 24 ghante har phone pe chalega!

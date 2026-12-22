@@ -1,0 +1,1 @@
+# Gaon Militia uses zero external Python packages (pure Python 3.12 stdlib asyncio HTTP + WebSocket server).
