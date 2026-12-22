@@ -1,0 +1,22 @@
+{
+  "name": "Gaon Militia: Squad & Cattle Chaos",
+  "short_name": "Gaon Militia",
+  "description": "2D jetpack multiplayer arena shooter with detective squad characters, full arsenal, and wandering cows & buffalos.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1a1410",
+  "theme_color": "#e87a24",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

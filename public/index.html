@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#e87a24" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Gaon Militia" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <title>Gaon Militia — Squad &amp; Cattle Chaos</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- MAIN MENU -->
+  <div id="menuOverlay" class="overlay">
+    <div class="menu-shell">
+      <header class="brand">
+        <div class="badge">2D JETPACK MULTIPLAYER</div>
+        <h1>GAON <span>MILITIA</span></h1>
+        <p class="subtitle">Detective Squad • 16 Guns • Cows &amp; Buffalos • LAN &amp; Online Rooms</p>
+      </header>
+
+      <div class="menu-grid">
+        <!-- Left: Character Trio -->
+        <section class="panel">
+          <h2>1. Choose Your Squad Agent</h2>
+          <div id="charSelect" class="char-grid"></div>
+          <div class="field-row">
+            <label for="playerName">Callsign</label>
+            <input id="playerName" type="text" maxlength="18" value="Inspector_OP" placeholder="Enter your name" />
+          </div>
+          <div class="controls-mini">
+            <b>PC:</b> WASD Move • Space/W Jetpack • Mouse Aim/Fire • R Reload • E Pickup • G/RightClick Grenade • T Switch Bomb • Q/1/2 Swap • X Dual-Wield • V Machete • <b>B All 16 Guns</b> • Tab Score
+          </div>
+        </section>
+
+        <!-- Right: Map, Loadout, Mode & Multiplayer -->
+        <section class="panel">
+          <h2>2. Map, Arsenal &amp; Mode</h2>
+          <div id="mapSelect" class="chip-grid"></div>
+
+          <div class="sub-label">Starter Loadout (All 16 guns available on map &amp; [B] Armory!)</div>
+          <div id="loadoutSelect" class="chip-grid small"></div>
+
+          <div class="inline-options">
+            <select id="modeSelect">
+              <option value="ffa">Free For All</option>
+              <option value="tdm">Team Deathmatch</option>
+            </select>
+            <div class="slider-wrap">
+              <span id="botLabel">4 Bots</span>
+              <input id="botSlider" type="range" min="0" max="6" value="4" />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="btnPlaySolo" class="btn-primary">PLAY SOLO vs BOTS</button>
+          </div>
+
+          <div class="mp-box">
+            <div class="mp-head">
+              <span>MULTIPLAYER ROOMS</span>
+              <span id="netStatus" class="net-status">Connecting...</span>
+            </div>
+            <div class="mp-row">
+              <button id="btnCreateRoom" class="btn-secondary">CREATE ROOM</button>
+              <input id="joinCodeInput" type="text" maxlength="4" placeholder="CODE" />
+              <button id="btnJoinCode" class="btn-secondary">JOIN</button>
+              <button id="btnRefreshRooms" class="btn-tiny">↻</button>
+            </div>
+            <div id="roomList" class="room-list"></div>
+            <div id="lanHint" class="lan-hint"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER LOBBY -->
+  <div id="lobbyOverlay" class="overlay hidden">
+    <div class="lobby-card">
+      <div class="badge">ROOM READY</div>
+      <h2>Room Code: <span id="lobbyCode">----</span></h2>
+      <p id="lobbyMap" class="subtitle"></p>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+      <div class="actions">
+        <button id="btnStartMP" class="btn-primary">START MATCH</button>
+        <button id="btnCopyInvite" class="btn-secondary">COPY LINK</button>
+        <button id="btnLeaveLobby" class="btn-secondary">LEAVE</button>
+      </div>
+      <div id="inviteFeedback" class="lan-hint"></div>
+      <div id="waitingHostMsg" class="muted-small hidden">Waiting for host to start...</div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top-left">
+      <div class="bar-group">
+        <div class="bar-label">HP <span id="hpText">100/100</span></div>
+        <div class="bar"><div id="hpFill" class="fill hp"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label">ARMOR / JETPACK</div>
+        <div class="bar thin"><div id="armorFill" class="fill armor"></div></div>
+        <div class="bar thin"><div id="fuelFill" class="fill fuel"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-top-center">
+      <div class="pill"><span id="roomBadge">SOLO</span> • <b id="timerText">4:00</b> • <span id="scoreText">0 K / 0 D</span></div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btnArmory" class="hud-btn" title="All 16 Guns [B]">🔫 Guns [B]</button>
+      <button id="btnFullscreen" class="hud-btn" title="Fullscreen">⛶</button>
+      <button id="btnMute" class="hud-btn" title="Mute/Unmute">🔊</button>
+      <button id="btnHudMenu" class="hud-btn" title="Menu">✕</button>
+    </div>
+
+    <div id="killFeed" class="kill-feed"></div>
+    <div id="pickupHint" class="pickup-hint hidden"></div>
+
+    <div class="hud-bottom-right">
+      <div id="weaponName" class="w-name">AK-47</div>
+      <div id="ammoText" class="w-ammo">30 / 150</div>
+      <div id="grenadeCount" class="w-grenade">FRAG x3</div>
+    </div>
+
+    <div id="scoreboard" class="scoreboard hidden"></div>
+  </div>
+
+  <!-- ALL 16 GUNS ARMORY DRAWER -->
+  <div id="armoryDrawer" class="armory-overlay hidden">
+    <div class="armory-card">
+      <div class="armory-head">
+        <h2>FULL ARSENAL — ALL 16 GUNS</h2>
+        <button id="btnCloseArmory" class="hud-btn">Close [B]</button>
+      </div>
+      <div id="armoryGrid" class="armory-grid"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="lobby-card">
+      <div class="badge">MATCH OVER</div>
+      <h2 id="winnerTitle">🏆 WINNER!</h2>
+      <div id="finalBoard" class="final-board"></div>
+      <div class="actions">
+        <button id="btnPlayAgain" class="btn-primary">PLAY AGAIN</button>
+        <button id="btnBackMenu" class="btn-secondary">MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE TOUCH CONTROLS -->
+  <div id="touchControls" class="touch-controls hidden">
+    <div id="joyLeft" class="joystick left"><div id="joyLeftKnob" class="knob">MOVE</div></div>
+    <button id="tbBoost" class="boost-btn" title="Hold to Jetpack Fly">🚀</button>
+    <div id="joyRight" class="joystick right"><div id="joyRightKnob" class="knob">AIM</div></div>
+    <div class="touch-btns">
+      <button id="tbGrenade" title="Throw Bomb">💣</button>
+      <button id="tbBombType" title="Switch Bomb">T</button>
+      <button id="tbMelee" title="Machete">🔪</button>
+      <button id="tbReload" title="Reload">↻</button>
+      <button id="tbSwap" title="Swap Gun">⇄</button>
+      <button id="tbDual" title="Dual Wield">2x</button>
+      <button id="tbPickup" title="Pickup Gun">E</button>
+      <button id="tbArmory" title="All 16 Guns">🔫</button>
+    </div>
+  </div>
+
+  <!-- LANDSCAPE HINT (Phones held vertically during match) -->
+  <div id="rotateHint" class="rotate-hint hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Rotate Phone Horizontally</h2>
+      <p>Play in Landscape mode like Mini Militia for best controls!</p>
+    </div>
+  </div>
+
+  <script src="/js/data.js"></script>
+  <script src="/js/audio.js"></script>
+  <script src="/js/sprites.js"></script>
+  <script src="/js/game.js"></script>
+</body>
+</html>
