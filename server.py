@@ -225,6 +225,12 @@ class GameServer:
             for r in self.rooms.values()
         ]
 
+    async def broadcast_rooms(self):
+        payload = {"type": "rooms", "rooms": self.list_rooms()}
+        for c in list(self.clients.values()):
+            if not c.closed and c.room_code is None:
+                await c.send_json(payload)
+
     async def leave_room(self, client: WSClient):
         code = client.room_code
         if not code or code not in self.rooms:
@@ -240,6 +246,7 @@ class GameServer:
             if room.host_id == client.id:
                 room.host_id = next(iter(room.clients.keys()))
             await room.broadcast({"type": "player_left", "id": client.id, "room": room.info()})
+        await self.broadcast_rooms()
 
     async def handle_ws_message(self, client: WSClient, raw: str):
         try:
@@ -276,6 +283,7 @@ class GameServer:
             self.rooms[code] = room
             client.room_code = code
             await client.send_json({"type": "room_joined", "yourId": client.id, "room": room.info()})
+            await self.broadcast_rooms()
             return
 
         if mtype == "join_room":
@@ -283,10 +291,10 @@ class GameServer:
             code = str(msg.get("code", "")).upper().strip()
             room = self.rooms.get(code)
             if not room:
-                await client.send_json({"type": "error", "message": f"Room {code} not found!"})
+                await client.send_json({"type": "error", "message": f"Room '{code}' nahi mila! Code check karo ya room list refresh karo."})
                 return
             if len(room.clients) >= 8:
-                await client.send_json({"type": "error", "message": "Room is full (max 8 players)!"})
+                await client.send_json({"type": "error", "message": "Room full hai (max 8 players)!"})
                 return
             name = str(msg.get("name", "Detective"))[:18].strip() or "Detective"
             char_id = str(msg.get("charId", "boss"))
@@ -298,6 +306,9 @@ class GameServer:
             client.room_code = code
             await client.send_json({"type": "room_joined", "yourId": client.id, "room": room.info()})
             await room.broadcast({"type": "player_joined", "room": room.info()}, exclude_id=client.id)
+            if room.started:
+                await client.send_json({"type": "match_started", "room": room.info(), "seed": 12345})
+            await self.broadcast_rooms()
             return
 
         if mtype == "leave_room":
