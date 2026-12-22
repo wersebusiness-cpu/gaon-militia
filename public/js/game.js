@@ -36,6 +36,9 @@
   let isHost = true;
   let lastNetSend = 0;
   let lastHostSync = 0;
+  let pendingWsCallbacks = [];
+  let wsHeartbeatTimer = null;
+  let wsReconnectTimer = null;
 
   // World state
   let map = MAPS.gaon;
@@ -367,34 +370,78 @@
     }
   }
 
+  function showMpMsg(text, color = "#fde047") {
+    const el = $("mpMsg");
+    if (el) {
+      el.textContent = text;
+      el.style.color = color;
+    }
+  }
+
+  function flushWsCallbacks() {
+    const q = pendingWsCallbacks;
+    pendingWsCallbacks = [];
+    for (const fn of q) {
+      try { fn(); } catch (_) {}
+    }
+  }
+
   function connectWS(cb) {
     if (location.protocol === "file:") {
       updateNetStatus("Offline mode (run server.py for multiplayer)", false);
+      if (cb) showMpMsg("Multiplayer ke liye online link kholo: gaon-militia.onrender.com", "#f87171");
       return;
     }
     if (ws && ws.readyState === WebSocket.OPEN) {
       if (cb) cb();
       return;
     }
+    if (cb) pendingWsCallbacks.push(cb);
+    if (ws && ws.readyState === WebSocket.CONNECTING) {
+      updateNetStatus("Connecting to server…", false);
+      return;
+    }
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
+    }
+    updateNetStatus("Connecting to server…", false);
     try {
       ws = new WebSocket(wsUrl());
     } catch (e) {
       updateNetStatus("Server unreachable — Solo vs Bots ready!", false);
+      showMpMsg("Server se connect nahi ho paya — refresh karo!", "#f87171");
+      pendingWsCallbacks = [];
       return;
     }
     ws.onopen = () => {
       wsConnected = true;
       updateNetStatus("Online! Create or Join a Room", true);
+      showMpMsg("");
       wsSend({ type: "list_rooms" });
-      if (cb) cb();
+      if (wsHeartbeatTimer) clearInterval(wsHeartbeatTimer);
+      wsHeartbeatTimer = setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          wsSend({ type: "ping", t: Date.now() });
+        }
+      }, 20000);
+      flushWsCallbacks();
     };
     ws.onclose = () => {
       wsConnected = false;
-      updateNetStatus("Disconnected (Solo vs Bots ready)", false);
+      if (wsHeartbeatTimer) {
+        clearInterval(wsHeartbeatTimer);
+        wsHeartbeatTimer = null;
+      }
+      updateNetStatus("Reconnecting…", false);
+      ws = null;
+      if (location.protocol.startsWith("http")) {
+        wsReconnectTimer = setTimeout(() => connectWS(), 2200);
+      }
     };
     ws.onerror = () => {
       wsConnected = false;
-      updateNetStatus("No MP server — start python server.py", false);
+      updateNetStatus("Connection issue — retrying…", false);
     };
     ws.onmessage = (ev) => {
       try {
@@ -423,12 +470,18 @@
         renderRoomList(msg.rooms || []);
         break;
       case "error":
+        showMpMsg(msg.message, "#f87171");
+        if ($("btnCreateRoom")) $("btnCreateRoom").disabled = false;
+        if ($("btnJoinCode")) $("btnJoinCode").disabled = false;
         alert(msg.message);
         break;
       case "room_joined":
       case "room_updated":
       case "player_joined":
       case "player_left":
+        showMpMsg("");
+        if ($("btnCreateRoom")) $("btnCreateRoom").disabled = false;
+        if ($("btnJoinCode")) $("btnJoinCode").disabled = false;
         currentRoom = msg.room;
         isHost = currentRoom.hostId === myNetId;
         renderLobby(currentRoom);
@@ -579,15 +632,19 @@
       .map(
         (r) => `
       <div class="room-item">
-        <span><b>${r.code}</b> • ${MAPS[r.mapId]?.name || r.mapId} • ${r.playerCount}/8</span>
-        <button class="btn-tiny" data-join="${r.code}">JOIN</button>
+        <span><b>${r.code}</b> • ${MAPS[r.mapId]?.name || r.mapId} • ${r.playerCount}/8 ${r.started ? "🟢 LIVE" : "🟡 WAIT"}</span>
+        <button class="btn-tiny" type="button" data-join="${r.code}">JOIN</button>
       </div>`
       )
       .join("");
     box.querySelectorAll("[data-join]").forEach((btn) => {
       btn.onclick = () => {
-        const name = ($("playerName").value || "Inspector").trim().slice(0, 18);
-        wsSend({ type: "join_room", code: btn.dataset.join, name, charId: selectedChar });
+        const code = btn.dataset.join;
+        showMpMsg(`Joining room ${code}…`, "#fde047");
+        connectWS(() => {
+          const name = ($("playerName").value || "Inspector").trim().slice(0, 18);
+          wsSend({ type: "join_room", code, name, charId: selectedChar });
+        });
       };
     });
   }
@@ -2230,6 +2287,10 @@
 
     $("btnPlaySolo").onclick = startSoloMatch;
     $("btnCreateRoom").onclick = () => {
+      const btn = $("btnCreateRoom");
+      btn.disabled = true;
+      showMpMsg("Creating room…", "#fde047");
+      setTimeout(() => { btn.disabled = false; }, 4000);
       connectWS(() => {
         const name = ($("playerName").value || "Inspector").trim().slice(0, 18);
         wsSend({
@@ -2244,15 +2305,33 @@
         });
       });
     };
-    $("btnJoinCode").onclick = () => {
+    const doJoinByCode = () => {
       const code = ($("joinCodeInput").value || "").trim().toUpperCase();
-      if (!code) return;
+      if (!code || code.length < 4) {
+        showMpMsg("Pehle 4-letter Room Code daalo (ya niche list mein JOIN dabao)!", "#f87171");
+        $("joinCodeInput").focus();
+        return;
+      }
+      const btn = $("btnJoinCode");
+      btn.disabled = true;
+      showMpMsg(`Joining room ${code}…`, "#fde047");
+      setTimeout(() => { btn.disabled = false; }, 4000);
       connectWS(() => {
         const name = ($("playerName").value || "Inspector").trim().slice(0, 18);
         wsSend({ type: "join_room", code, name, charId: selectedChar });
       });
     };
-    $("btnRefreshRooms").onclick = () => connectWS(() => wsSend({ type: "list_rooms" }));
+    $("btnJoinCode").onclick = doJoinByCode;
+    $("joinCodeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") doJoinByCode();
+    });
+    $("btnRefreshRooms").onclick = () => {
+      showMpMsg("Refreshing rooms…", "#fde047");
+      connectWS(() => {
+        wsSend({ type: "list_rooms" });
+        showMpMsg("Room list updated!", "#4ade80");
+      });
+    };
     $("btnStartMP").onclick = () => wsSend({ type: "start_match" });
     $("btnLeaveLobby").onclick = backToMenu;
     $("btnBackMenu").onclick = backToMenu;
@@ -2385,6 +2464,8 @@
         startNativeIntro();
       };
     }
+    if ($("btnSkipGate")) $("btnSkipGate").onclick = finishIntro;
+    if ($("btnSkipIntro")) $("btnSkipIntro").onclick = finishIntro;
     if (btnIntroFallback) btnIntroFallback.onclick = finishIntro;
     if ($("btnWatchIntro")) $("btnWatchIntro").onclick = openIntro;
 
