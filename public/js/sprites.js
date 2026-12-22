@@ -1,6 +1,21 @@
 /* Gaon Militia - Stylized 2D Canvas Sprites: 3 Detective Squad Characters, 16 Guns, Cows & Buffalos, Props */
 
 window.GM_SPRITES = (function () {
+  const faceCache = {};
+  function getFaceImg(url, onLoadCb) {
+    if (!url) return null;
+    const realUrl = location.protocol === "file:" && url.startsWith("/") ? "public" + url : url;
+    if (!faceCache[realUrl]) {
+      const img = new Image();
+      img.onload = () => {
+        if (onLoadCb) onLoadCb();
+      };
+      img.src = realUrl;
+      faceCache[realUrl] = img;
+    }
+    const im = faceCache[realUrl];
+    return im && im.complete && im.naturalWidth > 0 ? im : null;
+  }
   function drawGun(ctx, weapon, recoil = 0, isDualOff = false) {
     if (!weapon) return;
     ctx.save();
@@ -687,6 +702,25 @@ window.GM_SPRITES = (function () {
 
   function drawCharacterHead(ctx, ch, facing = 1, lookY = 0, radius = 12) {
     ctx.save();
+    // Custom real photo head (Yadav!)
+    if (ch.faceImg) {
+      const fim = getFaceImg(ch.faceImg);
+      if (fim) {
+        if (facing < 0) ctx.scale(-1, 1);
+        ctx.beginPath();
+        ctx.ellipse(0, -1, radius * 1.12, radius * 1.32, 0, 0, Math.PI * 2);
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(fim, -radius * 1.18, -radius * 1.42, radius * 2.36, radius * 2.8);
+        ctx.restore();
+        // Crisp gold creator border ring
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+    }
     // Face shape
     ctx.fillStyle = ch.skinColor;
     ctx.strokeStyle = "#1e1612";
@@ -858,8 +892,35 @@ window.GM_SPRITES = (function () {
       ctx.fillRect(-24, -10, 5, 4);
     }
 
+    // Silver neck chain for Yadav
+    if (ch.hasChain) {
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -25, 13, 0.25, Math.PI - 0.25);
+      ctx.stroke();
+    }
+
     // Head front-facing
     ctx.translate(0, -48);
+    if (ch.faceImg) {
+      const fim = getFaceImg(ch.faceImg, () => drawPortrait(canvas, charId));
+      if (fim) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 24, 29, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(fim, -25, -31, 50, 60);
+        ctx.restore();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 24, 29, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+    }
     ctx.fillStyle = ch.skinColor;
     ctx.strokeStyle = "#1e1612";
     ctx.lineWidth = 2;
@@ -1041,6 +1102,13 @@ window.GM_SPRITES = (function () {
     if (ch.hasStrap) {
       ctx.fillStyle = "#3a2515";
       ctx.fillRect(facing * 3 - 2, -10 + crouchOffset, 4, 21 - crouchOffset * 0.4);
+    }
+    if (ch.hasChain) {
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -9 + crouchOffset, 5.5, 0.25, Math.PI - 0.25);
+      ctx.stroke();
     }
 
     // Team ring / badge
