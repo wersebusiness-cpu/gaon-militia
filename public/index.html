@@ -164,11 +164,14 @@
     </div>
   </div>
 
-  <!-- GAME OVER -->
+  <!-- GAME OVER / WINNER CELEBRATION -->
   <div id="gameOverOverlay" class="overlay hidden">
-    <div class="lobby-card">
-      <div class="badge">MATCH OVER</div>
-      <h2 id="winnerTitle">🏆 WINNER!</h2>
+    <div class="lobby-card winner-card">
+      <div class="badge winner-badge">🏆 MATCH OVER • VICTORY 🏆</div>
+      <h2 id="winnerTitle" class="winner-title">🏆 WINNER!</h2>
+      <div class="winner-video-wrap">
+        <video id="winnerVideo" src="/intro.mp4" muted playsinline loop preload="metadata"></video>
+      </div>
       <div id="finalBoard" class="final-board"></div>
       <div class="actions">
         <button id="btnPlayAgain" class="btn-primary">PLAY AGAIN</button>

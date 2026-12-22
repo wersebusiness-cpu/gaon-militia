@@ -1,5 +1,5 @@
 /* Gaon Militia - Service Worker for Android & iOS Installable PWA */
-const CACHE_NAME = "gaon-militia-v6";
+const CACHE_NAME = "gaon-militia-v8";
 const ASSETS = [
   "/",
   "/index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "/icon-512.png",
   "/streak3.mp3",
   "/death.mp3",
+  "/winner.mp3",
   "/js/data.js",
   "/js/audio.js",
   "/js/sprites.js",
