@@ -17,26 +17,17 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <!-- INTRO VIDEO SCREEN -->
+  <!-- INTRO VIDEO SCREEN (Unskippable - auto-enters game when video ends!) -->
   <div id="introOverlay" class="intro-overlay">
-    <div class="intro-card">
-      <div class="intro-head">
-        <span class="badge">GAME INTRO</span>
-        <h2>GAON <span>MILITIA</span></h2>
-      </div>
-      <div class="intro-video-wrap">
-        <iframe
-          id="introIframe"
-          src="https://www.youtube-nocookie.com/embed/98RbX_4C1ig?autoplay=1&rel=0&modestbranding=1&playsinline=1"
-          title="Gaon Militia Intro"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen
-        ></iframe>
-      </div>
-      <div class="intro-actions">
-        <button id="btnSkipIntro" class="btn-primary">SKIP INTRO → PLAY GAME</button>
-      </div>
-      <div class="intro-tip">Tip: If browser pauses sound, tap Play on the video once!</div>
+    <div id="introTapGate" class="intro-tap-gate">
+      <div class="badge">GAON MILITIA</div>
+      <h1>READY FOR <span>ACTION?</span></h1>
+      <button id="btnStartIntro" class="btn-primary big-tap">▶ START GAME</button>
+    </div>
+    <div id="introPlayerBox" class="intro-player-box hidden">
+      <div id="ytIntroPlayer"></div>
+      <div id="introProgressNote" class="intro-progress-note">🎬 Playing Intro… Game starts automatically when it finishes!</div>
+      <button id="btnIntroFallback" class="btn-secondary hidden">Video unavailable — Continue to Game</button>
     </div>
   </div>
 
