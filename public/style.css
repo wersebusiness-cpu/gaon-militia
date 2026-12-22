@@ -68,11 +68,14 @@ body {
   align-items: center;
   justify-content: center;
 }
+#introVideo,
 #ytIntroPlayer,
 .intro-player-box iframe {
   width: 100vw;
   height: 100vh;
   border: 0;
+  background: #000;
+  object-fit: contain;
   pointer-events: none;
 }
 .intro-progress-note {

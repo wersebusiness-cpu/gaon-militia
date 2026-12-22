@@ -1,5 +1,5 @@
 /* Gaon Militia - Service Worker for Android & iOS Installable PWA */
-const CACHE_NAME = "gaon-militia-v3";
+const CACHE_NAME = "gaon-militia-v4";
 const ASSETS = [
   "/",
   "/index.html",
@@ -29,7 +29,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/ws") || url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/ws") || url.pathname.startsWith("/api/") || url.pathname.endsWith(".mp4")) return;
   event.respondWith(
     fetch(event.request)
       .then((res) => {
