@@ -2171,28 +2171,135 @@
     $("tbPickup").onclick = () => getLocalPlayer() && tryPickup(getLocalPlayer());
     $("tbArmory").onclick = toggleArmory;
 
-    // Auto-fill ?room=CODE from invite link (and skip intro directly for faster room join!)
+    // Unskippable YouTube Intro (IFrame Player API — auto-enters menu when video ends!)
     const roomParam = new URLSearchParams(location.search).get("room");
     const introOverlay = $("introOverlay");
-    const introIframe = $("introIframe");
-    const introSrc = "https://www.youtube-nocookie.com/embed/98RbX_4C1ig?autoplay=1&rel=0&modestbranding=1&playsinline=1";
-    function closeIntro() {
+    const introTapGate = $("introTapGate");
+    const introPlayerBox = $("introPlayerBox");
+    const btnIntroFallback = $("btnIntroFallback");
+    const INTRO_VIDEO_ID = "98RbX_4C1ig";
+    let ytPlayer = null;
+    let ytLoading = false;
+    let introFinished = false;
+    let introFailTimer = null;
+
+    function finishIntro() {
+      if (introFinished) return;
+      introFinished = true;
+      if (introFailTimer) clearTimeout(introFailTimer);
+      try {
+        ytPlayer?.stopVideo?.();
+        ytPlayer?.destroy?.();
+      } catch (_) {}
+      ytPlayer = null;
+      if (introPlayerBox) {
+        introPlayerBox.classList.add("hidden");
+        const holder = $("ytIntroPlayer");
+        if (holder && holder.tagName === "IFRAME") {
+          const div = document.createElement("div");
+          div.id = "ytIntroPlayer";
+          holder.replaceWith(div);
+        }
+      }
       if (introOverlay) introOverlay.classList.add("hidden");
-      if (introIframe) introIframe.src = "";
       $("menuOverlay").classList.remove("hidden");
       AUDIO.unlock();
     }
+
+    function showIntroFallback(msg) {
+      if ($("introProgressNote") && msg) $("introProgressNote").textContent = msg;
+      if (btnIntroFallback) btnIntroFallback.classList.remove("hidden");
+    }
+
+    function bootYTPlayer() {
+      introFinished = false;
+      if (introTapGate) introTapGate.classList.add("hidden");
+      if (introPlayerBox) introPlayerBox.classList.remove("hidden");
+      if (btnIntroFallback) btnIntroFallback.classList.add("hidden");
+      if ($("introProgressNote")) {
+        $("introProgressNote").textContent = "🎬 Playing Intro… Game starts automatically when it finishes!";
+      }
+
+      if (introFailTimer) clearTimeout(introFailTimer);
+      introFailTimer = setTimeout(() => {
+        if (!introFinished) {
+          showIntroFallback("Tap below if video is blocked or offline");
+        }
+      }, 9000);
+
+      function createPlayer() {
+        try {
+          ytPlayer = new window.YT.Player("ytIntroPlayer", {
+            videoId: INTRO_VIDEO_ID,
+            playerVars: {
+              autoplay: 1,
+              controls: 0,
+              disablekb: 1,
+              fs: 0,
+              modestbranding: 1,
+              rel: 0,
+              playsinline: 1,
+              iv_load_policy: 3,
+            },
+            events: {
+              onReady: (ev) => {
+                try {
+                  ev.target.unMute();
+                  ev.target.setVolume(100);
+                  ev.target.playVideo();
+                } catch (_) {}
+              },
+              onStateChange: (ev) => {
+                if (ev.data === window.YT.PlayerState.PLAYING && introFailTimer) {
+                  clearTimeout(introFailTimer);
+                }
+                if (ev.data === window.YT.PlayerState.ENDED) {
+                  finishIntro();
+                }
+              },
+              onError: () => {
+                showIntroFallback("Creator disabled embed or video unavailable");
+              },
+            },
+          });
+        } catch (_) {
+          showIntroFallback("Could not start YouTube player");
+        }
+      }
+
+      if (window.YT && window.YT.Player) {
+        createPlayer();
+      } else if (!ytLoading) {
+        ytLoading = true;
+        window.onYouTubeIframeAPIReady = () => {
+          ytLoading = false;
+          createPlayer();
+        };
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        tag.onerror = () => showIntroFallback("Offline — cannot load YouTube intro");
+        document.head.appendChild(tag);
+      }
+    }
+
     function openIntro() {
-      if (introIframe) introIframe.src = introSrc;
       $("menuOverlay").classList.add("hidden");
       if (introOverlay) introOverlay.classList.remove("hidden");
+      bootYTPlayer();
     }
-    if ($("btnSkipIntro")) $("btnSkipIntro").onclick = closeIntro;
+
+    if ($("btnStartIntro")) {
+      $("btnStartIntro").onclick = () => {
+        AUDIO.unlock();
+        bootYTPlayer();
+      };
+    }
+    if (btnIntroFallback) btnIntroFallback.onclick = finishIntro;
     if ($("btnWatchIntro")) $("btnWatchIntro").onclick = openIntro;
 
     if (roomParam) {
       $("joinCodeInput").value = roomParam.toUpperCase().slice(0, 4);
-      closeIntro();
+      finishIntro();
     }
 
     // Register Service Worker for Android & iOS installable PWA
