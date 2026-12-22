@@ -2171,36 +2171,25 @@
     $("tbPickup").onclick = () => getLocalPlayer() && tryPickup(getLocalPlayer());
     $("tbArmory").onclick = toggleArmory;
 
-    // Unskippable YouTube Intro (IFrame Player API — auto-enters menu when video ends!)
+    // Unskippable Native MP4 Intro (/intro.mp4 — plays fullscreen with sound, auto-enters game when finished!)
     const roomParam = new URLSearchParams(location.search).get("room");
     const introOverlay = $("introOverlay");
     const introTapGate = $("introTapGate");
     const introPlayerBox = $("introPlayerBox");
+    const introVideo = $("introVideo");
     const btnIntroFallback = $("btnIntroFallback");
-    const INTRO_VIDEO_ID = "98RbX_4C1ig";
-    let ytPlayer = null;
-    let ytLoading = false;
     let introFinished = false;
-    let introFailTimer = null;
 
     function finishIntro() {
       if (introFinished) return;
       introFinished = true;
-      if (introFailTimer) clearTimeout(introFailTimer);
-      try {
-        ytPlayer?.stopVideo?.();
-        ytPlayer?.destroy?.();
-      } catch (_) {}
-      ytPlayer = null;
-      if (introPlayerBox) {
-        introPlayerBox.classList.add("hidden");
-        const holder = $("ytIntroPlayer");
-        if (holder && holder.tagName === "IFRAME") {
-          const div = document.createElement("div");
-          div.id = "ytIntroPlayer";
-          holder.replaceWith(div);
-        }
+      if (introVideo) {
+        try {
+          introVideo.pause();
+          introVideo.currentTime = 0;
+        } catch (_) {}
       }
+      if (introPlayerBox) introPlayerBox.classList.add("hidden");
       if (introOverlay) introOverlay.classList.add("hidden");
       $("menuOverlay").classList.remove("hidden");
       AUDIO.unlock();
@@ -2211,7 +2200,7 @@
       if (btnIntroFallback) btnIntroFallback.classList.remove("hidden");
     }
 
-    function bootYTPlayer() {
+    function startNativeIntro() {
       introFinished = false;
       if (introTapGate) introTapGate.classList.add("hidden");
       if (introPlayerBox) introPlayerBox.classList.remove("hidden");
@@ -2219,79 +2208,41 @@
       if ($("introProgressNote")) {
         $("introProgressNote").textContent = "🎬 Playing Intro… Game starts automatically when it finishes!";
       }
-
-      if (introFailTimer) clearTimeout(introFailTimer);
-      introFailTimer = setTimeout(() => {
-        if (!introFinished) {
-          showIntroFallback("Tap below if video is blocked or offline");
-        }
-      }, 9000);
-
-      function createPlayer() {
-        try {
-          ytPlayer = new window.YT.Player("ytIntroPlayer", {
-            videoId: INTRO_VIDEO_ID,
-            playerVars: {
-              autoplay: 1,
-              controls: 0,
-              disablekb: 1,
-              fs: 0,
-              modestbranding: 1,
-              rel: 0,
-              playsinline: 1,
-              iv_load_policy: 3,
-            },
-            events: {
-              onReady: (ev) => {
-                try {
-                  ev.target.unMute();
-                  ev.target.setVolume(100);
-                  ev.target.playVideo();
-                } catch (_) {}
-              },
-              onStateChange: (ev) => {
-                if (ev.data === window.YT.PlayerState.PLAYING && introFailTimer) {
-                  clearTimeout(introFailTimer);
-                }
-                if (ev.data === window.YT.PlayerState.ENDED) {
-                  finishIntro();
-                }
-              },
-              onError: () => {
-                showIntroFallback("Creator disabled embed or video unavailable");
-              },
-            },
-          });
-        } catch (_) {
-          showIntroFallback("Could not start YouTube player");
-        }
+      if (!introVideo) {
+        finishIntro();
+        return;
       }
-
-      if (window.YT && window.YT.Player) {
-        createPlayer();
-      } else if (!ytLoading) {
-        ytLoading = true;
-        window.onYouTubeIframeAPIReady = () => {
-          ytLoading = false;
-          createPlayer();
-        };
-        const tag = document.createElement("script");
-        tag.src = "https://www.youtube.com/iframe_api";
-        tag.onerror = () => showIntroFallback("Offline — cannot load YouTube intro");
-        document.head.appendChild(tag);
+      introVideo.currentTime = 0;
+      introVideo.muted = false;
+      introVideo.volume = 1.0;
+      if (location.protocol === "file:") {
+        introVideo.src = "public/intro.mp4";
       }
+      const p = introVideo.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // If browser blocks unmuted play somehow, retry muted once or show fallback
+          introVideo.muted = true;
+          introVideo.play().catch(() => showIntroFallback("Tap below to continue to game"));
+        });
+      }
+    }
+
+    if (introVideo) {
+      introVideo.addEventListener("ended", finishIntro);
+      introVideo.addEventListener("error", () => showIntroFallback("Could not load intro video — tap to continue"));
     }
 
     function openIntro() {
       $("menuOverlay").classList.add("hidden");
       if (introOverlay) introOverlay.classList.remove("hidden");
-      bootYTPlayer();
+      startNativeIntro();
     }
 
     if ($("btnStartIntro")) {
       $("btnStartIntro").onclick = () => {
         AUDIO.unlock();
-        bootYTPlayer();
+        startNativeIntro();
       };
     }
     if (btnIntroFallback) btnIntroFallback.onclick = finishIntro;
