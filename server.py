@@ -31,6 +31,7 @@ mimetypes.add_type("application/json", ".json")
 mimetypes.add_type("image/svg+xml", ".svg")
 mimetypes.add_type("image/png", ".png")
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("video/mp4", ".mp4")
 
 
 def get_lan_ip() -> str:
@@ -427,7 +428,37 @@ class GameServer:
             ctype = ctype or "application/octet-stream"
             if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
                 ctype += "; charset=utf-8"
-            await self.send_http(writer, 200, "OK", ctype, content, cache="no-cache")
+
+            # Support HTTP Range requests (required for smooth iOS Safari & Android Chrome MP4 video!)
+            range_hdr = headers.get("range", "")
+            if range_hdr.startswith("bytes=") and len(content) > 0:
+                total = len(content)
+                try:
+                    spec = range_hdr[6:].split(",")[0].strip()
+                    s_str, e_str = spec.split("-", 1)
+                    start = int(s_str) if s_str else 0
+                    end = int(e_str) if e_str else total - 1
+                    start = max(0, min(start, total - 1))
+                    end = max(start, min(end, total - 1))
+                    chunk = content[start : end + 1]
+                    head = (
+                        "HTTP/1.1 206 Partial Content\r\n"
+                        f"Content-Type: {ctype}\r\n"
+                        f"Content-Length: {len(chunk)}\r\n"
+                        f"Content-Range: bytes {start}-{end}/{total}\r\n"
+                        "Accept-Ranges: bytes\r\n"
+                        "Cache-Control: public, max-age=86400\r\n"
+                        "Access-Control-Allow-Origin: *\r\n"
+                        "Connection: close\r\n\r\n"
+                    ).encode("utf-8")
+                    writer.write(head + chunk)
+                    await writer.drain()
+                    return
+                except Exception:
+                    pass
+
+            cache_hdr = "public, max-age=86400" if ctype == "video/mp4" else "no-cache"
+            await self.send_http(writer, 200, "OK", ctype, content, cache=cache_hdr, accept_ranges=(ctype == "video/mp4"))
         except Exception:
             pass
         finally:
@@ -438,11 +469,13 @@ class GameServer:
             except Exception:
                 pass
 
-    async def send_http(self, writer: asyncio.StreamWriter, code: int, status: str, ctype: str, body: bytes, cache: str = "no-cache"):
+    async def send_http(self, writer: asyncio.StreamWriter, code: int, status: str, ctype: str, body: bytes, cache: str = "no-cache", accept_ranges: bool = False):
+        ar = "Accept-Ranges: bytes\r\n" if accept_ranges else ""
         head = (
             f"HTTP/1.1 {code} {status}\r\n"
             f"Content-Type: {ctype}\r\n"
             f"Content-Length: {len(body)}\r\n"
+            f"{ar}"
             f"Cache-Control: {cache}\r\n"
             "Access-Control-Allow-Origin: *\r\n"
             "Connection: close\r\n\r\n"
